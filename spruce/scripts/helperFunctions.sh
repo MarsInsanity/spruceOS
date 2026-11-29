@@ -46,6 +46,11 @@ if [ -e /usr/magicx ]; then
 elif grep -q '^OS_NAME="LIGHTMOSS"' /etc/os-release 2>/dev/null; then
     export PLATFORM="$(sed -n 's/^SPRUCE_PLATFORM="\(.*\)"/\1/p' /etc/os-release 2>/dev/null)"
     export PLATFORM_FAMILY="lightmoss"
+# AisOS, the AISLPC Pocket AIS's stock OS (a ROCKNIX fork), decided by its os-release before cpuinfo: the
+# RK3562's Cortex-A53 reports the H700's part id (0xd03) and would fall into the Anbernic XX arm.
+elif grep -qs '^HW_DEVICE="\{0,1\}RK3562' /etc/os-release; then
+    export PLATFORM="PocketAIS"
+    export PLATFORM_FAMILY="aisos"
 else
     INFO=$(cat /proc/cpuinfo 2> /dev/null)
     case $INFO in
@@ -116,7 +121,7 @@ fi
 [ ! -f "$platform_config" ] || . "$platform_config"
 
 EMU_PROCESSES="ra32.a30 ra32.mini ra32.universal ra64.universal ra64.pixel2 \
-ra64.h700 ra32.h700 \
+ra64.h700 ra32.h700 ra64.a133p \
 retroarch drastic drastic32 drastic64 pico8_dyn pico8_64 \
 flycast flycast2024 yabasanshiro yabasanshiro.trimui dsperate dsperate.a30 \
 mupen64plus PPSSPPSDL PPSSPPSDL_TrimUI PPSSPPSDL_$PLATFORM $PSP_BIN"
@@ -181,6 +186,7 @@ device_names() {
         RG351P)           echo "ANBERNIC_RG351P"; echo "DARKMOSS" ;;
         Pixel2DarkMoss)   echo "GKD_PIXEL2_DARKMOSS"; echo "DARKMOSS" ;;
         RPMiniV2)         echo "RETROID_POCKET_MINI_V2"; echo "DARKMOSS" ;;
+        PocketAIS)        echo "AISLPC_POCKET_AIS"; echo "AISLPC" ;;
         Zero28)           echo "MAGICX_ZERO28"; echo "OAKMOSS_A133P" ;;
         Zero40)           echo "MAGICX_ZERO40"; echo "OAKMOSS_A133P" ;;
         XU20)             echo "MAGICX_XU20";   echo "OAKMOSS_A133P" ;;
@@ -877,7 +883,7 @@ read_only_check() {
 
 run_upgrade_scripts() {
     UPGRADE_SCRIPTS_DIR="/mnt/SDCARD/App/spruceRestore/UpgradeScripts"
-    last_update_file="/mnt/SDCARD/App/spruceRestore/.lastUpdate"
+    last_update_file="/mnt/SDCARD/Saves/spruce/.lastUpdate"
 
     if [ -f "$last_update_file" ]; then
         current_version=$(grep "spruce_version=" "$last_update_file" | cut -d'=' -f2 | tr -d '\r\n')

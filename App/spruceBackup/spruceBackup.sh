@@ -81,26 +81,15 @@ seven_z_file="$BACKUP_DIR/backups/spruceBackup_${timestamp}.7z"
 log_message "Backup file will be: $seven_z_file"
 
 # Things being backed up:
-# - Syncthing config
-# - SSH keys
 # - spruce emulator and system configs
 # - modified theme configs
-# - PICO-8 config and carts
 # - Drastic saves and configs
-# - Flycast standalone configs
 # - RetroArch main configs
 # - RetroArch core configs
 # - RetroArch overlays (excluding specific folders)
-# - Yabasanshiro standalone configs
 
 # Define the folders to backup
 folders="
-/mnt/SDCARD/App/FileManagement/config.ini
-/mnt/SDCARD/App/spruceRestore/.lastUpdate
-/mnt/SDCARD/Emu/PICO8/.lexaloffle
-/mnt/SDCARD/Emu/.emu_setup/n64_controller/Custom.rmp
-/mnt/SDCARD/Emu/N64/remaps/Custom.rmp
-/mnt/SDCARD/Emu/DC/config
 /mnt/SDCARD/Emu/NDS/backup
 /mnt/SDCARD/Emu/NDS/backup-32
 /mnt/SDCARD/Emu/NDS/backup-64
@@ -122,7 +111,6 @@ folders="
 /mnt/SDCARD/Emu/NDS/resources/settings_Flip.json
 /mnt/SDCARD/Emu/NDS/resources/settings_MiyooMini.json
 /mnt/SDCARD/Emu/NDS/resources/settings_Pixel2.json
-/mnt/SDCARD/Emu/SATURN/.yabasanshiro
 /mnt/SDCARD/RetroArch/igm.json
 /mnt/SDCARD/RetroArch/igm_items.json
 /mnt/SDCARD/RetroArch/.retroarch/config
@@ -132,8 +120,6 @@ folders="
 /mnt/SDCARD/Saves/spruce/backups/spruce-config.json
 /mnt/SDCARD/Saves/spruce/emu_backups
 /mnt/SDCARD/Saves/spruce/theme_backups
-/mnt/SDCARD/spruce/bin/Syncthing/config
-/mnt/SDCARD/spruce/etc/ssh/keys
 "
 
 log_message "Folders to backup: $folders"

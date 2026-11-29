@@ -1,6 +1,7 @@
 
 
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -555,6 +556,19 @@ class DeviceCommon(AbstractDevice):
             return Language.label("wifiStatusNoNetwork", "No network selected")
         return Language.label("wifiStatusConnecting", "Connecting")
 
+    def get_hostname_text(self) -> str:
+        cmd = PyUiConfig.get_hostname_cmd()
+        if cmd:
+            try:
+                result = subprocess.run([cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                        stdin=subprocess.DEVNULL, text=True, timeout=5)
+                lines = result.stdout.splitlines()
+                if result.returncode == 0 and lines and lines[-1].strip():
+                    return lines[-1].strip()
+            except Exception as e:
+                PyUiLogger.get_logger().warning(f"Hostname check failed: {e}")
+        return socket.gethostname()
+
     def get_ip_addr_text(self):
         if not self.is_wifi_enabled():
             return Language.label("wifiStatusOff", "Off")
@@ -936,6 +950,7 @@ class DeviceCommon(AbstractDevice):
     def get_about_info_entries(self):
         about_info_entries = []
         about_info_entries.append( (Language.label("aboutIpAddress", "IP Address"), self.get_ip_addr_text()) )
+        about_info_entries.append( (Language.label("aboutDeviceName", "Device name"), self.get_hostname_text()) )
         about_info_entries.append( (Language.label("aboutMacAddress", "Mac Address"), self.get_mac_address()) )
         about_info_entries.append( (Language.label("aboutFwVersion", "FW Version"),self.get_fw_version()) )
         about_info_entries.extend(self.get_device_specific_about_info_entries())

@@ -183,6 +183,9 @@ run_drastic_AnbernicH700() { run_drastic64 ; }
 # called run_drastic_RPMiniV2, which does not exist, and nothing launched.
 run_drastic_DarkMoss() { run_drastic64 ; }
 
+# The Pocket AIS on AisOS: the same userland as far as DraStic goes.
+run_drastic_PocketAIS() { run_drastic64 ; }
+
 
 ##### OAKMOSS A133P (MagicX Mini Zero 28, Zero 40, XU20 V32; Powkiddy V90S, V20; TrimUI Brick) #####
 

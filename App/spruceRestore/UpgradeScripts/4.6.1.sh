@@ -177,6 +177,122 @@ rename_darkmoss_emulator_key() {
     done
 }
 
+# SSH host keys used to live beside the installed spruce payload. Move them
+# into Saves so updates preserve the device's SSH host fingerprint. Never
+# replace keys that were already generated in the new location.
+migrate_ssh_host_keys() {
+    _old_keys="/mnt/SDCARD/spruce/etc/ssh/keys"
+    _new_keys="/mnt/SDCARD/Saves/ssh/keys"
+
+    for _key_name in dropbear_rsa_host_key dropbear_ed25519_host_key; do
+        [ -f "$_old_keys/$_key_name" ] || continue
+
+        if [ -e "$_new_keys/$_key_name" ]; then
+            log_message "SSH key migration: keeping existing $_new_keys/$_key_name"
+            continue
+        fi
+
+        if ! mkdir -p "$_new_keys"; then
+            log_message "SSH key migration: could not create $_new_keys"
+            return 1
+        fi
+
+        if mv "$_old_keys/$_key_name" "$_new_keys/$_key_name"; then
+            log_message "SSH key migration: moved $_key_name into Saves"
+        else
+            log_message "SSH key migration: failed to move $_key_name into Saves"
+            return 1
+        fi
+    done
+}
+
+# Custom N64 remaps used to overwrite their shipped seed. Carry the restored
+# user copy into Saves before future updates replace the seed.
+migrate_n64_custom_remap() {
+    _old_remap="/mnt/SDCARD/Emu/N64/remaps/Custom.rmp"
+    _new_remap="/mnt/SDCARD/Saves/n64/Custom.rmp"
+
+    [ -f "$_new_remap" ] && return 0
+    [ -f "$_old_remap" ] || return 0
+
+    mkdir -p "${_new_remap%/*}" || return 1
+    cp -p "$_old_remap" "$_new_remap" || return 1
+    log_message "N64 remap migration: copied Custom.rmp into Saves"
+}
+
+# PICO-8 writes its configuration, downloaded carts, and Splore metadata under
+# .lexaloffle. Keep that mutable directory in Saves; the Emu copy is now only
+# the seed for new installations.
+migrate_pico8_data() {
+    _old_data="/mnt/SDCARD/Emu/PICO8/.lexaloffle"
+    _new_data="/mnt/SDCARD/Saves/.lexaloffle"
+
+    [ -d "$_new_data" ] && return 0
+    [ -d "$_old_data" ] || return 0
+
+    mkdir -p "${_new_data%/*}" || return 1
+    cp -a "$_old_data" "$_new_data" || return 1
+    log_message "PICO-8 data migration: copied .lexaloffle into Saves"
+}
+
+# Flycast's standalone configuration is user state. The Emu directory now
+# contains only defaults for new installations, so carry an existing live copy
+# into Saves before a later update replaces the old location.
+migrate_flycast_config() {
+    _old_config="/mnt/SDCARD/Emu/DC/config/flycast"
+    _new_config="/mnt/SDCARD/Saves/flycast"
+
+    [ -d "$_new_config" ] && return 0
+    [ -d "$_old_config" ] || return 0
+
+    mkdir -p "${_new_config%/*}" || return 1
+    cp -a "$_old_config" "$_new_config" || return 1
+    log_message "Flycast config migration: copied configuration into Saves"
+}
+
+# vtree's config is user state. Leave the copy in App/FileManagement as the
+# shipped seed and carry an existing edited copy into Saves.
+migrate_filemanager_config() {
+    _old_config="/mnt/SDCARD/App/FileManagement/config.ini"
+    _new_config="/mnt/SDCARD/Saves/filemanager/config.ini"
+
+    [ -f "$_new_config" ] && return 0
+    [ -f "$_old_config" ] || return 0
+
+    mkdir -p "${_new_config%/*}" || return 1
+    cp -p "$_old_config" "$_new_config" || return 1
+    log_message "File manager config migration: copied config.ini into Saves"
+}
+
+# The upgrade version stamp is user state. Move the legacy copy out of the App
+# tree so future spruce updates cannot remove it.
+migrate_last_update() {
+    _old_stamp="/mnt/SDCARD/App/spruceRestore/.lastUpdate"
+    _new_stamp="/mnt/SDCARD/Saves/spruce/.lastUpdate"
+
+    [ -f "$_new_stamp" ] && return 0
+    [ -f "$_old_stamp" ] || return 0
+
+    mkdir -p "${_new_stamp%/*}" || return 1
+    mv "$_old_stamp" "$_new_stamp" || return 1
+    log_message "Upgrade version migration: moved .lastUpdate into Saves"
+}
+
+# Yaba Sanshiro keeps its standalone settings and battery RAM together under
+# .yabasanshiro. Preserve an existing directory before future updates replace
+# the Emu copy with the seed.
+migrate_yabasanshiro_data() {
+    _old_data="/mnt/SDCARD/Emu/SATURN/.yabasanshiro"
+    _new_data="/mnt/SDCARD/Saves/.yabasanshiro"
+
+    [ -d "$_new_data" ] && return 0
+    [ -d "$_old_data" ] || return 0
+
+    mkdir -p "${_new_data%/*}" || return 1
+    cp -a "$_old_data" "$_new_data" || return 1
+    log_message "Yaba Sanshiro migration: copied .yabasanshiro into Saves"
+}
+
 _upgrade_warnings=0
 enable_spruce_context_buttons
 if ! update_shader_presets; then
@@ -190,6 +306,34 @@ migrate_pokedaisy_selection GBA pokedaisy_gba
 for _system in DC N64 NDS PS SATURN; do
     rename_darkmoss_emulator_key "$_system"
 done
+if ! migrate_ssh_host_keys; then
+    log_message "Failed to migrate SSH host keys"
+    _upgrade_warnings=1
+fi
+if ! migrate_n64_custom_remap; then
+    log_message "Failed to migrate the custom N64 remap"
+    _upgrade_warnings=1
+fi
+if ! migrate_pico8_data; then
+    log_message "Failed to migrate PICO-8 data"
+    _upgrade_warnings=1
+fi
+if ! migrate_flycast_config; then
+    log_message "Failed to migrate Flycast configuration"
+    _upgrade_warnings=1
+fi
+if ! migrate_filemanager_config; then
+    log_message "Failed to migrate file manager configuration"
+    _upgrade_warnings=1
+fi
+if ! migrate_last_update; then
+    log_message "Failed to migrate the upgrade version stamp"
+    _upgrade_warnings=1
+fi
+if ! migrate_yabasanshiro_data; then
+    log_message "Failed to migrate Yaba Sanshiro data"
+    _upgrade_warnings=1
+fi
 
 # -------------------- UPGRADE COMPLETION --------------------
 if [ "$_upgrade_warnings" -eq 0 ]; then

@@ -9,7 +9,7 @@
 
     # Only run on devices with RGB LEDs
     case "$PLATFORM" in
-        "Brick"|"BrickOakMOSS"|"BrickPro"|"SmartPro"|"SmartProS"|"Miniloong"|"RPMiniV2"|"AnbernicRG"*|"AnbernicXX"*)
+        "Brick"|"BrickOakMOSS"|"BrickPro"|"SmartPro"|"SmartProS"|"Miniloong"|"RPMiniV2"|"PocketAIS"|"AnbernicRG"*|"AnbernicXX"*)
             set_rgb_in_menu
             ;;
         *)
