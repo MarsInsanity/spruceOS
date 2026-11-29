@@ -402,6 +402,12 @@ device_stop_dhcp_client() {
     return 0
 }
 
+# Not hostnamectl --transient: the image's static /etc/hostname outranks a
+# transient name, so the kernel name would not change.
+device_set_hostname() {
+    hostname "$1" 2>/dev/null
+}
+
 # nmcli's error output echoes the password back, so none of it is kept. The
 # network is also saved to the card's wpa_supplicant.conf, where every other
 # spruce device keeps it, so the password travels with the card and a fresh
