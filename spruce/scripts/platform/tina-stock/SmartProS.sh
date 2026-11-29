@@ -147,6 +147,11 @@ device_idle_release_audio() {
     return 0
 }
 
+# PyUI's settings-file watchers wait on inotify instead of a 0.2 s timer.
+device_pyui_file_events() {
+    return 0
+}
+
 send_virtual_key_L3() {
     {
         echo $B_MENU 0 # MENU up
@@ -430,6 +435,7 @@ device_exit_sleep(){
         done
     fi
     wifi_request apply --wait
+    ( ( /mnt/SDCARD/spruce/scripts/bluetooth.sh apply ) & ) </dev/null >/dev/null 2>&1
     device_run_tsps_blobs
     device_run_thermal_process
     (
@@ -448,6 +454,7 @@ device_enter_sleep() {
     IDLE_TIMEOUT="$1"
     log_message "Entering sleep w/ IDLE_TIMEOUT of $IDLE_TIMEOUT"
     wifi_request suspend --wait
+    /mnt/SDCARD/spruce/scripts/bluetooth.sh sleep
 
     save_cores_online
     cores_online 0

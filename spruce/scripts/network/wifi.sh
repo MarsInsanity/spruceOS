@@ -71,6 +71,8 @@ if [ "$READ_ONLY" = 0 ] && [ "$WAIT" = 0 ] && [ "$WORKER" = 0 ]; then
 fi
 
 . /mnt/SDCARD/spruce/scripts/helperFunctions.sh
+. /mnt/SDCARD/spruce/scripts/network/hostnameFunctions.sh
+. /mnt/SDCARD/spruce/scripts/network/mdnsFunctions.sh
 
 # --- read-only commands ------------------------------------------------------
 # Everything PyUI shows about WiFi comes from these, so it never has to know
@@ -88,6 +90,16 @@ start_wpa_supplicant() {
         [ "$_try" -ge 5 ] && return 1
         sleep 1
     done
+}
+
+# Decide the name, export it for DHCP/networkservices, set the kernel hostname, record it.
+apply_spruce_hostname() {
+    SPRUCE_HOSTNAME="$(get_spruce_hostname)"
+    export SPRUCE_HOSTNAME
+    device_set_hostname "$SPRUCE_HOSTNAME"
+    # A running mdnsd owns the file (-w) and may have settled on NAME-2; don't overwrite that.
+    mdns_is_running ||
+        printf '%s\n' "$SPRUCE_HOSTNAME" > "$HOSTNAME_STATE_FILE" 2>/dev/null
 }
 
 enable_wifi() {
@@ -127,6 +139,7 @@ enable_wifi() {
     # the Anbernic XX line made by running dhclient beside udhcpc.
     if device_manages_own_wifi; then
         log_message "Host OS manages WiFi; not starting wpa_supplicant or a DHCP client"
+        apply_spruce_hostname
         /mnt/SDCARD/spruce/scripts/network/networkservices.sh &
         device_extra_wifi_setup
         return 0
@@ -201,6 +214,7 @@ enable_wifi() {
         start_wpa_supplicant
         log_message "Launching wpa_supplicant"
     fi
+    apply_spruce_hostname
     device_start_dhcp_client
     /mnt/SDCARD/spruce/scripts/network/networkservices.sh &
     log_message "WiFi turned on"
@@ -287,6 +301,16 @@ wifi_link_info() {
                 _freq="$(printf '%s\n' "$_st" | sed -n 's/^freq=//p' | head -n 1)"
                 ;;
         esac
+    elif command -v iw >/dev/null 2>&1; then
+        # No supplicant of ours to ask (connman on AisOS): the kernel knows the
+        # link. iw escapes the SSID as \xHH too.
+        _lnk="$(iw dev "$WIFI_IFACE" link 2>/dev/null)"
+        case "$_lnk" in
+            Connected*)
+                _ssid="$(printf '%s\n' "$_lnk" | sed -n 's/^[[:space:]]*SSID: //p' | head -n 1)"
+                _freq="$(printf '%s\n' "$_lnk" | sed -n 's/^[[:space:]]*freq: \([0-9]*\).*/\1/p' | head -n 1)"
+                ;;
+        esac
     fi
 }
 
@@ -316,6 +340,12 @@ wifi_signal_dbm() {
 # One line per network: ssid, signal dBm, MHz, secured, bssid. Hidden networks
 # are dropped: there is nothing to show and nothing to join by name.
 wifi_scan_networks() {
+    # A host daemon that is neither NetworkManager nor a supplicant of ours
+    # (connman on AisOS) scans its own way; same output format.
+    if command -v device_wifi_scan_networks >/dev/null 2>&1; then
+        device_wifi_scan_networks
+        return 0
+    fi
     if wifi_uses_nm; then
         # --rescan auto lets NetworkManager decide whether its cache is stale;
         # forcing a sweep every call stalls an association in progress.
@@ -503,7 +533,7 @@ apply_setting() {
     disable_wifi
     record_state off
     if [ "$was_on" = 1 ]; then
-        sh /mnt/SDCARD/spruce/scripts/networkservices.sh off </dev/null >/dev/null 2>&1 &
+        sh /mnt/SDCARD/spruce/scripts/network/networkservices.sh off </dev/null >/dev/null 2>&1 &
     fi
 }
 

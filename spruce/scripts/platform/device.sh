@@ -476,7 +476,8 @@ device_wifi_power_off() {
     log_message "Missing device_wifi_power_off function"
 }
 
-# device_has_wifi_radio and device_usb_wifi_onboard_release/restore must stay
+# device_has_wifi_radio, device_usb_wifi_onboard_release/restore and
+# device_wifi_scan_networks (wifi.sh scan, for a host daemon of its own) must stay
 # undefined here: callers use command -v to choose their default behaviour.
 
 device_wifi_is_available() {
@@ -521,6 +522,11 @@ device_bluetooth_radio_up() {
 
 device_bluetooth_radio_down() {
     hciconfig hci0 down 2>/dev/null
+}
+
+# Cut the controller's power for sleep, where radio_down leaves it powered.
+device_bluetooth_power_off() {
+    :
 }
 
 device_bluetoothd_start() {
@@ -713,6 +719,12 @@ device_idle_release_audio() {
     return 1
 }
 
+# PyUI's settings-file watchers sleep until inotify reports a change, instead of looking
+# every 0.2 s. Default: off. launch.sh exports FILE_WATCH_EVENT_TYPE (INOTIFY or POLLING).
+device_pyui_file_events() {
+    return 1
+}
+
 # The connected audio device's MAC, if any.
 bt_connected_audio_mac() {
     pidof bluetoothd >/dev/null 2>&1 || return 1
@@ -813,7 +825,26 @@ device_extra_wifi_setup() {
 # running" guard lives in the hook rather than the caller because the check is
 # client-specific.
 device_start_dhcp_client() {
-    pgrep -f "udhcpc.*wlan0" >/dev/null || udhcpc -i wlan0 -b -t 5 -T 3
+    pgrep -f "udhcpc.*wlan0" >/dev/null || run_udhcpc_with_hostname -i wlan0 -b -t 5 -T 3
+}
+
+# Runs udhcpc with the hostname option. A udhcpc without -x support exits 1, so
+# retry once without it rather than leave wifi with no IP. Returns the last status.
+run_udhcpc_with_hostname() {
+    # shellcheck disable=SC2086 # intentional: SPRUCE_HOSTNAME is [a-z0-9-] only
+    udhcpc "$@" ${SPRUCE_HOSTNAME:+-x hostname:$SPRUCE_HOSTNAME}
+    udhcpc_rc=$?
+    if [ "$udhcpc_rc" -eq 1 ] && [ -n "${SPRUCE_HOSTNAME:-}" ]; then
+        log_message "udhcpc rejected -x hostname:$SPRUCE_HOSTNAME; retrying without it"
+        udhcpc "$@"
+        udhcpc_rc=$?
+    fi
+    return "$udhcpc_rc"
+}
+
+# Sets the kernel hostname (enable_wifi calls it before starting DHCP).
+device_set_hostname() {
+    hostname "$1" 2>/dev/null
 }
 
 device_stop_dhcp_client() {

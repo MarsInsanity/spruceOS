@@ -37,13 +37,16 @@ else
             # would bind its controls to the wrong physical buttons.
             export_sdl_gamecontroller_map positional
             ;;
-        "darkmoss"|"oakmoss")
+        "darkmoss"|"oakmoss"|"aisos")
             export LD_LIBRARY_PATH="/mnt/SDCARD/spruce/h700/lib64:$LD_LIBRARY_PATH"
             ;;
     esac
 
     if [ "$PLATFORM" = "Pixel2" ]; then
         /mnt/SDCARD/spruce/bin64/gptokeyb -c "./galleryPixel2.gptk" &
+    elif [ "$PLATFORM" = "RG351P" ]; then
+        # No guide button: this map puts the ESC exit on the stick clicks.
+        /mnt/SDCARD/spruce/bin64/gptokeyb -c "./galleryRG351P.gptk" &
     else
         /mnt/SDCARD/spruce/bin64/gptokeyb -c "./gallery.gptk" &
     fi

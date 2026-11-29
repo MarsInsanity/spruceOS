@@ -23,6 +23,7 @@ class MiyooTrimGameSystemUtils(GameSystemUtils):
         "armgba": ["armGBA"],
         "armn64": ["armN64"],
         "armnes": ["armNES"],
+        "armsnes": ["armSNES"],
         "atari800": ["Atari800"],
         "bk": ["bk"],
         "bluemsx": ["blueMSX"],
@@ -60,6 +61,7 @@ class MiyooTrimGameSystemUtils(GameSystemUtils):
         "km_flycast_xtreme": ["Flycast Xtreme"],
         "km_ludicrousn64_2k22_xtreme_amped": ["LudicrousN64 2K22 Xtreme Amped"],
         "km_parallel_n64_xtreme_amped_turbo": ["ParaLLEl N64 Xtreme Amped Turbo"],
+        "gamate": ["Gamate"],
         "gloopy": ["Gloopy"],
         "lowresnx": ["lowresnx"],
         "lutro": ["Lutro"],
@@ -110,6 +112,7 @@ class MiyooTrimGameSystemUtils(GameSystemUtils):
         "snes9x": ["Snes9x"],
         "squirreljme": ["SquirrelJME"],
         "stella2014": ["Stella 2014"],
+        "superwhizkid": ["superwhizkid"],
         "swanstation": ["SwanStation"],
         "tgbdual": ["TGB Dual"],
         "theodore": ["theodore"],
@@ -153,9 +156,10 @@ class MiyooTrimGameSystemUtils(GameSystemUtils):
         paths = []
         for base_path in self.roms_paths:
             for folder in folder_names:
-                full_path = os.path.join(base_path, folder)
-                if CachedExists.exists(full_path):
-                    paths.append(full_path)
+                for match in CachedExists.matches_ignore_case(base_path, folder):
+                    full_path = os.path.join(base_path, match)
+                    if full_path not in paths:
+                        paths.append(full_path)
 
         return paths
     

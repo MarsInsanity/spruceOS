@@ -14,6 +14,7 @@ from menus.settings.game_art_display_settings_menu import GameArtDisplaySettings
 from menus.settings.game_select_settings_menu import GameSelectSettingsMenu
 from menus.settings.game_switcher_settings_menu import GameSwitcherSettingsMenu
 from menus.settings.language_menu import LanguageMenu
+from menus.settings.modes_menu import ModesMenu
 from menus.settings.game_system_select_settings_menu import GameSystemSelectSettingsMenu
 from menus.settings.time_settings_menu import TimeSettingsMenu
 from utils.cfw_system_config import CfwSystemConfig
@@ -54,6 +55,10 @@ class ExtraSettingsMenu(settings_menu.SettingsMenu):
         if(ControllerInput.A == input):
             ControllerSettingsMenu().show_menu()
 
+    def launch_modes_menu(self,input):
+        if(ControllerInput.A == input):
+            ModesMenu().show_menu()
+
     def launch_animation_settings(self,input):
         if(ControllerInput.A == input):
             AnimationSettingsMenu().show_menu()
@@ -89,7 +94,7 @@ class ExtraSettingsMenu(settings_menu.SettingsMenu):
 
     def is_excluded_setting(self,category):
         merged_settings_names = (
-            Language.controller_settings(),
+            ControllerSettingsMenu.SETTINGS_NAME,
             GameSwitcherSettingsMenu.SETTINGS_NAME,
         )
         return any(
@@ -218,6 +223,18 @@ class ExtraSettingsMenu(settings_menu.SettingsMenu):
         )        
 
                     
+        option_list.append(
+            GridOrListEntry(
+                primary_text=Language.locked_down_modes(),
+                value_text=None,
+                image_path=None,
+                image_path_selected=None,
+                description=Language.label("lockedDownModesDesc", "Simpler modes for new users or kids"),
+                icon=None,
+                value=self.launch_modes_menu
+                )
+            )
+
         if(PyUiConfig.include_stock_os_launch_option()):
             option_list.append(
                     GridOrListEntry(

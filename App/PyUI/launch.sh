@@ -5,6 +5,9 @@
 # A platform cfg with PYUI_ENV_DEVICE=true runs PyUI as the env-driven ENV_VAR device.
 [ "$PYUI_ENV_DEVICE" = "true" ] && . /mnt/SDCARD/App/PyUI/spruce-device-env.sh
 
+# The device scripts choose whether PyUI's file watchers wait on inotify (device.sh).
+if device_pyui_file_events; then export FILE_WATCH_EVENT_TYPE=INOTIFY; else export FILE_WATCH_EVENT_TYPE=POLLING; fi
+
 runifnecessary() {
     a=$(pgrep "$1")
     if [ "$a" = "" ] ; then
@@ -213,6 +216,28 @@ case "$PLATFORM" in
         /mnt/SDCARD/spruce/flip/bin/MainUI \
             /mnt/SDCARD/App/PyUI/main-ui/mainui.py \
             -device MINILOONG_POCKET1 \
+            -logDir /mnt/SDCARD/Saves/spruce \
+            -pyUiConfig /mnt/SDCARD/App/PyUI/py-ui-config.json \
+            -cfwConfig /mnt/SDCARD/Saves/spruce/spruce-config.json  "$@"
+    ;;
+
+############################################################
+# AISLPC Pocket AIS (Rockchip RK3562, under its stock AisOS)
+############################################################
+    "PocketAIS" )
+        # KMSDRM on a ROCKNIX userland (libraries in /usr/lib). aisos_handoff.sh stopped Weston
+        # before spruce started, so KMSDRM has the panel.
+        export PYSDL2_DLL_PATH=/mnt/SDCARD/App/PyUI/dll
+        export LD_LIBRARY_PATH="/mnt/SDCARD/App/PyUI/dll:/mnt/SDCARD/spruce/flip/lib:/usr/lib"
+        export SDL_VIDEODRIVER=kmsdrm
+        export SDL_AUDIODRIVER=alsa
+        # The GPU userspace is AisOS's libmali (gpudriver's binds, mirrored into the chroot), and flip/lib's
+        # libraries AisOS also ships resolve to AisOS's: both done by aisos_handoff.sh.
+
+        log_message "Starting PyUI on $PLATFORM"
+        /mnt/SDCARD/spruce/flip/bin/MainUI \
+            /mnt/SDCARD/App/PyUI/main-ui/mainui.py \
+            -device "$(device_names | head -n 1)" \
             -logDir /mnt/SDCARD/Saves/spruce \
             -pyUiConfig /mnt/SDCARD/App/PyUI/py-ui-config.json \
             -cfwConfig /mnt/SDCARD/Saves/spruce/spruce-config.json  "$@"
