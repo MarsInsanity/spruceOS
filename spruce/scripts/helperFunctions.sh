@@ -1093,8 +1093,11 @@ display_text_with_percentage_bar(){
     # $1 = Text e.g. "Hello"
     # $2 = The percentage complete e.g. 75
     # $3 = Optional bottom text
+    # $4 = Optional surface id (e.g. otaDownload) for per-surface theming
     log_message "Display text with percentage bar $1 $2"
-    if [ $# -eq 2 ]; then
+    if [ $# -ge 4 ] && [ -n "$4" ]; then
+        display_message "$(printf '{"cmd":"TEXT_WITH_PERCENTAGE_BAR","args":["%s","%s","%s","%s"]}' "$(json_escape "$1")" "$2" "$(json_escape "$3")" "$(json_escape "$4")")"
+    elif [ $# -eq 2 ]; then
         display_message "$(printf '{"cmd":"TEXT_WITH_PERCENTAGE_BAR","args":["%s","%s"]}' "$(json_escape "$1")" "$2")"
     else
         display_message "$(printf '{"cmd":"TEXT_WITH_PERCENTAGE_BAR","args":["%s","%s","%s"]}' "$(json_escape "$1")" "$2" "$(json_escape "$3")")"
@@ -1121,16 +1124,42 @@ download_url_to_file() {
         # what wget did and what every caller here assumes. curl's own message
         # goes to the log rather than to stderr, where it would paint over the
         # UI the calling app is drawing.
-        curl_error="$(curl -sSL -f --connect-timeout 15 -o "$2" "$1" 2>&1)"
-        curl_result=$?
-        case "$curl_result" in
-            35|51|58|59|60|77)
-                log_message "download_url_to_file: TLS verification failed for $1 (curl $curl_result: $curl_error); retrying without certificate verification"
-                curl_error="$(curl -sSLk -f --connect-timeout 15 -o "$2" "$1" 2>&1)"
-                curl_result=$?
-                ;;
-        esac
-        [ "$curl_result" -ne 0 ] && log_message "download_url_to_file: curl failed for $1 - $curl_error"
+        #
+        # Large downloads (firmware images) used to die when a connection
+        # dropped or stalled part-way, losing everything. A transfer slower than
+        # 1 KB/s for 30s is now aborted, and transient failures resume from the
+        # bytes already on disk (-C -) for up to 5 attempts.
+        rm -f "$2"
+        curl_k=""
+        curl_resume=""
+        curl_attempt=1
+        while :; do
+            # shellcheck disable=SC2086
+            curl_error="$(curl -sSL -f $curl_k $curl_resume --connect-timeout 15 --speed-limit 1024 --speed-time 30 -o "$2" "$1" 2>&1)"
+            curl_result=$?
+            case "$curl_result" in
+                0) return 0 ;;
+                35|51|58|59|60|77)
+                    if [ -z "$curl_k" ]; then
+                        log_message "download_url_to_file: TLS verification failed for $1 (curl $curl_result: $curl_error); retrying without certificate verification"
+                        curl_k="-k"
+                        continue
+                    fi
+                    break
+                    ;;
+                6|7|18|28|52|55|56)
+                    if [ "$curl_attempt" -lt 5 ]; then
+                        log_message "download_url_to_file: curl $curl_result on attempt $curl_attempt for $1 ($curl_error); resuming"
+                        curl_attempt=$((curl_attempt + 1))
+                        curl_resume="-C -"
+                        sleep 3
+                        continue
+                    fi
+                    ;;
+            esac
+            break
+        done
+        log_message "download_url_to_file: curl failed for $1 - $curl_error"
         return "$curl_result"
     else
         wget -q -O "$2" "$1"
@@ -1160,6 +1189,10 @@ download_and_display_progress() {
     local_path="$2"
     display_name="$3"
     final_size_bytes="$4"
+    # Optional surface id for the themed loading surface (e.g. otaDownload).
+    # Empty for every existing 3/4-arg caller, which keeps their wire JSON the
+    # same three-argument shape as before.
+    surface="$5"
 
     if [ -z "$final_size_bytes" ]; then
         final_size_bytes="$(get_remote_filesize_bytes "$remote_url")"
@@ -1181,7 +1214,7 @@ download_and_display_progress() {
 			[ "$percent_complete" -gt 100 ] && percent_complete=100
             current_mb="$((current_size / 1024 / 1024))"
             final_mb="$((final_size_bytes / 1024 / 1024))"
-			display_text_with_percentage_bar "Now downloading $display_name!" "$percent_complete" "$current_mb MB / $final_mb MB"
+			display_text_with_percentage_bar "Now downloading $display_name!" "$percent_complete" "$current_mb MB / $final_mb MB" "$surface"
 			sleep 0.1
 		done 
 	} &

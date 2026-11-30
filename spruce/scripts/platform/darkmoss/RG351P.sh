@@ -206,12 +206,26 @@ set_dram_governor() {
 # on this board: with "inversed" the duty cycle is the low time, a disabled
 # PWM idles high (motor on), and off is enabled with duty = period; with
 # "normal" off is duty 0, disabled. Never leave an inversed PWM disabled.
+#
+# The 5.10 kernel lets sysfs set the polarity, and its PWM sysfs disables every
+# enabled exported PWM for a suspend (pwm_class_suspend): an inversed PWM held
+# "off" (enabled, duty = period) then idles high and the motor runs until the
+# resume. So make it "normal" right after the export, while it is still
+# disabled and its pin still the GPIO-low the dtb leaves (the driver selects
+# the PWM pin function only on enable): a disabled normal PWM idles low.
 RG351P_PWM_PERIOD=1000000
 _rg351p_pwm() {
     _chip="${RG351P_PWM_CHIP:-/sys/class/pwm/pwmchip0}"
     [ -d "$_chip" ] || return 1
-    [ -d "$_chip/pwm0" ] || echo 0 2>/dev/null > "$_chip/export"
-    [ -d "$_chip/pwm0" ] || return 1
+    if [ ! -d "$_chip/pwm0" ]; then
+        echo 0 2>/dev/null > "$_chip/export"
+        [ -d "$_chip/pwm0" ] || return 1
+        if _rg351p_pwm_inversed "$_chip/pwm0"; then
+            # A period first: the 5.10 core refuses any state with period 0.
+            echo "$RG351P_PWM_PERIOD" 2>/dev/null > "$_chip/pwm0/period"
+            echo normal 2>/dev/null > "$_chip/pwm0/polarity"
+        fi
+    fi
     echo "$_chip/pwm0"
 }
 
