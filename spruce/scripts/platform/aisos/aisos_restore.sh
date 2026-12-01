@@ -95,7 +95,9 @@ rm -f "$SYSTEM_CFG.prespruce"
 rm -f "$R/storage/.cache/connman/spruce.config"
 rmdir "$CARD_MOUNT" 2>/dev/null
 [ "$loader_ok" = 1 ] && rm -rf "$BACKUP_DIR"
-rm -f "$R/storage/spruce-setup.log" "$R/storage/spruce-select.log" "$R/storage/spruce-handoff.log"
+rm -f "$R/storage/spruce-setup.log" "$R/storage/spruce-select.log" "$R/storage/spruce-handoff.log" \
+    "$R/storage/spruce-handoff.log.old"
+drop_core_dumps "$R"
 
 sync
 if [ "$loader_ok" = 1 ]; then

@@ -38,13 +38,36 @@ is_spruce_card() {
     [ -f "$1/.tmp_update/updater" ] && [ -f "$1/spruce/scripts/platform/aisos/aisos_handoff.sh" ]
 }
 
-# Point Weston's autolaunch at $1, writing stock's default weston.ini first if there is none yet.
+# Point Weston's autolaunch at $1, from stock's default weston.ini if there is none yet. Written beside the file
+# and renamed over it: Weston exits with its autolaunch client, so an ini cut short by a full eMMC is a black
+# screen on every boot. Status 1, and the old file kept, when the new one did not come out whole.
 set_autolaunch() {
-    [ -f "$WESTON_INI" ] || cp "$WESTON_DEFAULT_INI" "$WESTON_INI"
-    if grep -q '^path=' "$WESTON_INI"; then
-        sed -i "s|^path=.*|path=$1|" "$WESTON_INI"
+    grep -qx "path=$1" "$WESTON_INI" 2>/dev/null && return 0
+    _src="$WESTON_INI"
+    [ -f "$_src" ] || _src="$WESTON_DEFAULT_INI"
+    if grep -q '^path=' "$_src"; then
+        sed "s|^path=.*|path=$1|" "$_src" > "$WESTON_INI.new"
     else
-        printf '\n[autolaunch]\npath=%s\nwatch=true\n' "$1" >> "$WESTON_INI"
+        { cat "$_src"; printf '\n[autolaunch]\npath=%s\nwatch=true\n' "$1"; } > "$WESTON_INI.new"
+    fi
+    if grep -qx "path=$1" "$WESTON_INI.new" 2>/dev/null &&
+        [ "$(wc -l < "$WESTON_INI.new")" -ge "$(wc -l < "$_src")" ]; then
+        mv -f "$WESTON_INI.new" "$WESTON_INI"
+    else
+        rm -f "$WESTON_INI.new"
+        return 1
+    fi
+}
+
+# Copy the card's handoff to $LAUNCHER, the same way and for the same reason. Status 1 when it is not whole.
+install_launcher() {
+    _from="$1/spruce/scripts/platform/aisos/aisos_handoff.sh"
+    if cp -f "$_from" "$LAUNCHER.new" && [ "$(wc -c < "$LAUNCHER.new")" = "$(wc -c < "$_from")" ] &&
+        chmod 0755 "$LAUNCHER.new"; then
+        mv -f "$LAUNCHER.new" "$LAUNCHER"
+    else
+        rm -f "$LAUNCHER.new"
+        return 1
     fi
 }
 
@@ -83,6 +106,18 @@ automount_restore() {
     set_setting system.automount "${_was:-1}"
     rm -f "$AUTOMOUNT_STATE"
     log "system.automount restored to ${_was:-1}"
+}
+
+# RGBox dumps core (200-300 MB, to the eMMC) when one of its apps reboots the unit. Call before such a reboot:
+# no dumps until the reboot resets core_pattern, and the ones already there are removed. $1 stands in for / in tests.
+drop_core_dumps() {
+    [ -n "$1" ] || echo '|/usr/bin/true' > /proc/sys/kernel/core_pattern
+    _n=0
+    for _c in "$1"/storage/.cache/cores/core.*; do
+        [ -f "$_c" ] && rm -f "$_c" && _n=$((_n + 1))
+    done
+    [ "$_n" -gt 0 ] && log "removed $_n core dumps from /storage/.cache/cores"
+    return 0
 }
 
 # Sets card_dev and card_dir to the first SD partition holding spruce, mounting it read-only at CARD_MOUNT when
@@ -140,9 +175,12 @@ if find_spruce_card; then
         take_card_from_stock || { set_autolaunch "$STOCK_FRONTEND"; exit 0; }
     fi
     automount_off
-    cp -f "$card_dir/spruce/scripts/platform/aisos/aisos_handoff.sh" "$LAUNCHER" && chmod 0755 "$LAUNCHER"
-    set_autolaunch "$LAUNCHER"
-    log "spruce card $card_dev at $card_dir -> autolaunch $LAUNCHER"
+    if install_launcher "$card_dir" && set_autolaunch "$LAUNCHER"; then
+        log "spruce card $card_dev at $card_dir -> autolaunch $LAUNCHER"
+    else
+        set_autolaunch "$STOCK_FRONTEND"
+        log "could not install $LAUNCHER (is the eMMC full?) -> autolaunch $STOCK_FRONTEND"
+    fi
 else
     set_autolaunch "$STOCK_FRONTEND"
     if automount_restore; then
