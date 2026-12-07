@@ -51,11 +51,6 @@ else
     ASSET_URL="$(jq -r --arg n "$ASSET_NAME" '.assets[]? | select(.name == $n) | .browser_download_url' /tmp/darkmoss_release.json | head -n 1)"
     ASSET_SIZE="$(jq -r --arg n "$ASSET_NAME" '.assets[]? | select(.name == $n) | .size' /tmp/darkmoss_release.json | head -n 1)"
     SUMS_URL="$(jq -r '.assets[]? | select(.name == "SHA256SUMS") | .browser_download_url' /tmp/darkmoss_release.json | head -n 1)"
-    # A unit's own release (DARKMOSS_RELEASE_API, the RG552's fixed RG552 tag)
-    # is no version: take it from the payload's name.
-    if [ -n "$DARKMOSS_RELEASE_API" ] && [ -n "$ASSET_NAME" ]; then
-        LATEST="$(printf '%s' "$ASSET_NAME" | sed "s/^dArkMoss_${UNIT}_//; s/\\.dmupd$//; s/^[vV]//")"
-    fi
 
     if [ -z "$ASSET_NAME" ] || [ -z "$ASSET_URL" ]; then
         bail "dArkMoss ${LATEST:-latest} has no update file for this device ($UNIT), so it has to be installed by hand.\n\n$MANUAL_HELP"
