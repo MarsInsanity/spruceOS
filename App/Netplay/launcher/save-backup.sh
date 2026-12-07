@@ -3,7 +3,6 @@
 # Each launch gets one generation, including games that have no save yet.
 
 [ -n "$NETPLAY_SESSION" ] && [ -f "$NETPLAY_SESSION" ] || exit 0
-grep -q '^session_save_backups=0$' "$NETPLAY_STATE/settings" 2>/dev/null && exit 0
 
 rom=$1
 case "$rom" in
@@ -17,13 +16,33 @@ tag=$(printf '%s\n' "$system" | sed -n 's/.*(\([^()]*\))[^()]*$/\1/p')
 [ -n "$tag" ] || tag=$system
 game=$(basename "$rom")
 stem=${game%.*}
-backup=$NETPLAY_PAK/backup
-mkdir -p "$backup" || exit 1
+backup=$NETPLAY_STATE/backup
+mkdir -p "$NETPLAY_STATE" || exit 1
 lock=/tmp/netplay-save-backup.lock
-mkdir "$lock" 2>/dev/null || exit 0
+if ! mkdir "$lock" 2>/dev/null; then
+	holder=$(cat "$lock/pid" 2>/dev/null)
+	case "$holder" in
+		''|*[!0-9]*) exit 0 ;;
+		*)
+			if ! kill -0 "$holder" 2>/dev/null; then
+				rm -rf "$lock"
+				mkdir "$lock" 2>/dev/null || exit 0
+			else
+				exit 0
+			fi
+			;;
+	esac
+fi
+printf '%s\n' "$$" > "$lock/pid"
 stage=$backup/.latest.$$
-trap 'rm -rf "$stage"; rmdir "$lock" 2>/dev/null' EXIT
+trap 'rm -rf "$stage" "$lock"' EXIT
 trap 'exit 1' HUP INT TERM
+# Move the legacy directory once; never merge it over newer durable backups.
+if [ ! -e "$backup" ] && [ -d "$NETPLAY_PAK/backup" ]; then
+	mv "$NETPLAY_PAK/backup" "$backup" || exit 1
+fi
+mkdir -p "$backup" || exit 1
+grep -q '^session_save_backups=0$' "$NETPLAY_STATE/settings" 2>/dev/null && exit 0
 mkdir "$stage" || exit 1
 
 printf 'rom=%s\ndate=%s\n' "$rel" "$(date '+%Y-%m-%d %H:%M:%S')" > "$stage/session.txt"

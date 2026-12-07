@@ -11,6 +11,7 @@ from display.font_purpose import FontPurpose
 from display.resize_type import ResizeType
 from menus.games.utils.daijisho_theme_index import DaijishoThemeIndex
 from menus.language.language import Language
+from themes.theme_options import ThemeOptions
 from themes.theme_patcher import ThemePatcher
 from utils.logger import PyUiLogger
 from utils.py_ui_config import PyUiConfig
@@ -127,14 +128,30 @@ class Theme():
             Device.get_device().get_audio_system().audio_play_wav(cls._button_press_wav)
 
     @classmethod
-    def convert_theme_if_needed(cls, path, width, height):
+    def convert_theme_if_needed(cls, path, width, height, apply_options=False):
+        # A reinstall, a restore or an interrupted apply leaves the files out of step with the
+        # saved theme options. Apply them, then restart so everything loads from the new files.
+        if apply_options and os.path.isfile(os.path.join(path, "options", "manifest.json")):
+            try:
+                from menus.settings.theme.theme_options_apply import ThemeOptionsApply
+                if ThemeOptionsApply.apply_with_progress(path):
+                    Device.get_device().exit_pyui()
+                    return
+            except Exception:
+                PyUiLogger.get_logger().exception("Theme options apply at startup failed")
+
         resolution_specific_config = f"config_{width}x{height}.json"
         config_path = os.path.join(path, resolution_specific_config)
 
         resolution_converted = False
         if os.path.exists(config_path):
             #PyUiLogger.get_logger().info(f"Resolution specific config found, using {resolution_specific_config}")
-            pass #don't need to log
+            # Theme options keep config_WxH.json (it holds the user's settings) but delete the
+            # resized image folders on apply, so remake only those.
+            if (cls._needs_image_rescale(path, width, height)
+                    and ThemePatcher.patch_theme(path, width, height, images_only=True)
+                    and not cls._resized_image_folder_missing(path, width, height)):
+                resolution_converted = True
         elif ThemePatcher.patch_theme(path,width, height) and os.path.exists(config_path):
             resolution_converted = True
 
@@ -142,6 +159,20 @@ class Theme():
 
         if(resolution_converted): # or qoi_converted):
             Device.get_device().exit_pyui()
+
+    @classmethod
+    def _resized_image_folder_missing(cls, path, width, height):
+        return any(os.path.isdir(os.path.join(path, base))
+                   and not os.path.isdir(os.path.join(path, f"{base}_{width}x{height}"))
+                   for base in ("skin", "icons"))
+
+    @classmethod
+    def _needs_image_rescale(cls, path, width, height):
+        if not os.path.isdir(os.path.join(path, "skin")) or not cls._resized_image_folder_missing(path, width, height):
+            return False
+        if not os.path.isfile(os.path.join(path, "options", "manifest.json")):
+            return False
+        return f"{width}x{height}" not in ThemeOptions.shipped_sizes(path)
 
     @classmethod
     def load_defaults_so_user_can_see_at_least(cls, path):
@@ -391,7 +422,12 @@ class Theme():
         return cls._asset("bg-grid-s.qoi")
     
     @classmethod
-    def keyboard_entry_bg(cls): return cls._asset("bg-list-l.qoi")
+    def keyboard_entry_bg(cls):
+        # The on-screen keyboard input bar is scaled to key height, while the
+        # descriptive-list selected row is stretched to its row height. Let
+        # themes ship a differently shaped asset for each; existing themes
+        # without the new file keep the old shared highlight.
+        return cls._asset("bg-keyboard-entry.qoi") or cls._asset("bg-list-l.qoi")
     
     @classmethod
     def key_bg(cls): return cls._asset("bg-btn-01-n.qoi")
@@ -1672,21 +1708,39 @@ class Theme():
 
     @classmethod
     def show_bottom_bar_buttons(cls):
-        return cls._data.get("showBottomBarButtons", True)
-        
+        return cls.bottom_bar_buttons_mode() != "Off"
+
+    @classmethod
+    def bottom_bar_buttons_mode(cls):
+        value = cls._data.get("showBottomBarButtons", True)
+        # Keep existing boolean theme preferences compatible with the three modes.
+        if value is False:
+            return "Off"
+        if isinstance(value, str) and value.lower() in ("off", "on", "contextual"):
+            return value.capitalize()
+        # Unset or true: themes that ship context buttons default to them
+        return "Contextual" if cls._theme_has_context_buttons() else "On"
+
+    @classmethod
+    def _theme_has_context_buttons(cls):
+        hint = cls._data.get("hint")
+        return isinstance(hint, dict) and hint.get("contextbuttons") is True
+
     @classmethod
     def context_buttons_enabled(cls):
-        hint = cls._data.get("hint")
-        if not isinstance(hint, dict):
-            return False
-        return hint.get("contextbuttons") is True
+        return cls.bottom_bar_buttons_mode() == "Contextual"
 
     @classmethod
     def context_icon(cls, button):
         if not cls.context_buttons_enabled():
             return None
         name = getattr(button, "name", str(button)).lower()
-        return cls._asset(f"context-{name}.png") or cls._asset(f"context-{name}.qoi")
+        # A theme without its own button images borrows the stock theme's
+        for find in (cls._asset, cls._stock_asset):
+            icon = find(f"context-{name}.png") or find(f"context-{name}.qoi")
+            if icon:
+                return icon
+        return None
 
     @classmethod
     def set_show_bottom_bar_buttons(cls, value):
@@ -1867,4 +1921,14 @@ class Theme():
     @classmethod
     def set_use_text_for_line_height(cls, value):
         cls._data["useTextForLineHeight"] = value
+        cls.save_changes()
+
+    @classmethod
+    def get_themed_loading_screens(cls):
+        # Default must match LoadingScreensMode.THEME_DEFAULT in utils/progress_renderer.py
+        return cls._data.get("themedLoadingScreens", "Theme Default")
+
+    @classmethod
+    def set_themed_loading_screens(cls, value):
+        cls._data["themedLoadingScreens"] = value
         cls.save_changes()

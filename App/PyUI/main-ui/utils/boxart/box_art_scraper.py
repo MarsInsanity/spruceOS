@@ -19,8 +19,65 @@ from utils.boxart.ss_systems import SYSTEM_IDS
 from utils.cached_exists import CachedExists
 from utils.idle_shutdown import pauses_idle_shutdown
 from utils.logger import PyUiLogger
+from utils.progress_renderer import (
+    ProgressReading,
+    LoadingScreen,
+    ProgressStyle,
+    progress_renderer,
+)
 import re
 from typing import Optional
+
+
+def build_boxart_scrape_legacy_message(count, total, found=None):
+    """The exact pre-ticket message, byte-for-byte, for themes without art."""
+    if found is None:
+        return (Language.label("scrapingBoxartProgress", "Scraping box art... ({count}/{total})")
+                .replace("{count}", str(count))
+                .replace("{total}", str(total)))
+    return (Language.label("scrapingBoxartProgressFound", "Scraping box art... ({count}/{total}). Found {found} so far.")
+            .replace("{count}", str(count))
+            .replace("{total}", str(total))
+            .replace("{found}", str(found)))
+
+
+def build_boxart_scrape_count_line(count, total, found=None):
+    """The bottom line: items checked first, then how many produced art."""
+    if found is None:
+        template = Language.label("scrapingBoxartCount",
+                                  "{count} / {total} checked")
+    else:
+        template = Language.label("scrapingBoxartCountFound",
+                                  "{count} / {total} checked \u00b7 {found} found")
+        template = template.replace("{found}", str(found))
+    return template.replace("{count}", str(count)).replace("{total}", str(total))
+
+
+def build_boxart_scrape_reading(count, total, found=None):
+    """Real count/total percent; the count and found total share one bottom line."""
+    bottom = build_boxart_scrape_count_line(count, total, found)
+    return ProgressReading(
+        text=Language.label("scrapingBoxartTitle", "Scraping box art..."),
+        current=count,
+        total=total,
+        bottom_text=bottom,
+        loading_screen=LoadingScreen.BOXART_SCRAPE,
+        show_percent=False,
+        bottom_lines=(bottom,),
+    )
+
+
+def boxart_scrape_update(count, total, themed, found=None):
+    """Return a ProgressStyle and the exact legacy message or themed reading.
+
+    An unknown total never becomes a fabricated 100%: it keeps the old text.
+    """
+    if themed:
+        reading = build_boxart_scrape_reading(count, total, found)
+        if reading.percent is not None:
+            return (ProgressStyle.THEMED, reading)
+    return (ProgressStyle.LEGACY, build_boxart_scrape_legacy_message(count, total, found))
+
 
 class BoxArtScraper:
     """
@@ -122,6 +179,12 @@ class BoxArtScraper:
         PyUiLogger.get_logger().info(msg)
         Display.display_message(msg)
 
+    def _emit_boxart_scrape_progress(self, count, total, found=None):
+        """One decision point for both scrape loops' progress messages."""
+        themed = progress_renderer.is_themed_loading_screen(LoadingScreen.BOXART_SCRAPE)
+        kind, payload = boxart_scrape_update(count, total, themed, found)
+        progress_renderer.emit_progress(kind, payload, self.log_and_display_message)
+
     def is_wifi_connected(self) -> bool:
         """Check network connectivity by pinging Cloudflare."""
         if self._ping("1.1.1.1", count=3, timeout=2):
@@ -184,6 +247,7 @@ class BoxArtScraper:
             "PC98": "NEC - PC-98",
             "PCE": "NEC - PC Engine - TurboGrafx 16",
             "PCECD": "NEC - PC Engine CD - TurboGrafx-CD",
+            "PCFX": "NEC - PC-FX",
             "POKE": "Nintendo - Pokemon Mini",
             "PS": "Sony - PlayStation",
             "PSP": "Sony - PlayStation Portable",
@@ -717,6 +781,7 @@ class BoxArtScraper:
         """
         if(not self.check_wifi()):
             return
+        progress_renderer.begin_progress_run(LoadingScreen.BOXART_SCRAPE)  # gate cached for one run only
         if len(roms_and_paths) > 1:
             self.start_screenscraper()
 
@@ -746,11 +811,7 @@ class BoxArtScraper:
 
             for future in as_completed(futures):
                 count = count +1
-                self.log_and_display_message(
-                    Language.label("scrapingBoxartProgress", "Scraping box art... ({count}/{total})")
-                    .replace("{count}", str(count))
-                    .replace("{total}", str(len(roms_and_paths)))
-                )
+                self._emit_boxart_scrape_progress(count, len(roms_and_paths))
                 try:
                     future.result()  # triggers exception if any occurred
                 except Exception as e:
@@ -768,6 +829,7 @@ class BoxArtScraper:
 
     def run_scraper_tasks(self, max_workers, tasks):
         downloaded_files = []
+        progress_renderer.begin_progress_run(LoadingScreen.BOXART_SCRAPE)  # gate cached for one run only
         # Run tasks concurrently
         count = 0
         success_count = 0
@@ -780,12 +842,6 @@ class BoxArtScraper:
                 done, pending = wait(pending, timeout=0.05, return_when=FIRST_COMPLETED)
                 for future in done:
                     count = count +1
-                    self.log_and_display_message(
-                        Language.label("scrapingBoxartProgressFound", "Scraping box art... ({count}/{total}). Found {found} so far.")
-                        .replace("{count}", str(count))
-                        .replace("{total}", str(len(tasks)))
-                        .replace("{found}", str(success_count))
-                    )
                     try:
                         result = future.result()
                         if result: 
@@ -793,6 +849,8 @@ class BoxArtScraper:
                             downloaded_files.append(result)
                     except Exception as e:
                         PyUiLogger.get_logger().info(f"BoxartScraper: Error processing a ROM - {e}")
+                    # Emit after result(): "found" must include the ROM that just finished.
+                    self._emit_boxart_scrape_progress(count, len(tasks), found=success_count)
                 if not self.cancelled and self._cancel_pressed():
                     self.cancelled = True
                     PyUiLogger.get_logger().info("BoxartScraper: Scraping cancelled by user.")

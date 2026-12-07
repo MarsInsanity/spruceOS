@@ -98,6 +98,15 @@ restore_theme_configs() {
                 cp -f "$f" "$dest_dir"/
             done
             log_message "Restored configs for theme $base_theme"
+
+            if [ -f "$theme_name/options/selected.json" ] && [ -f "$dest_dir/options/manifest.json" ]; then
+                cp -f "$theme_name/options/selected.json" "$dest_dir/options/"
+                log_message "Restored options/selected.json for theme $base_theme"
+            fi
+            # The restored configs may hold other colors: make the next boot re-apply the options.
+            if [ -f "$dest_dir/options/manifest.json" ]; then
+                rm -f "$dest_dir/options/applied.json"
+            fi
         else
             log_message "Skipping restore for missing theme: $base_theme"
         fi
@@ -151,11 +160,13 @@ if [ $? -ne 0 ]; then
     exit 1
 fi
 
-# Define the path for the .lastUpdate file
-last_update_file="$APP_DIR/.lastUpdate"
-
 kill_network_services
-rm -f "$last_update_file" # wipe this so we can restore it and see what version the backup was made on
+
+# A backup's own stamp says which upgrade scripts its data still needs, so the card's goes first. A backup
+# made without one (nightlies of late November 2026) keeps the card's.
+if 7zr l "$most_recent_backup" 2>/dev/null | grep -q '\.lastUpdate$'; then
+    rm -f /mnt/SDCARD/Saves/spruce/.lastUpdate /mnt/SDCARD/App/spruceRestore/.lastUpdate
+fi
 
 # Actual restore process
 log_message "Starting actual restore process..."

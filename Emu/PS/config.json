@@ -30,6 +30,20 @@
       ],
       "options": [
         "pcsx_rearmed",
+        "arq_psx",
+        "swanstation"
+      ],
+      "selected": "pcsx_rearmed",
+      "overrides": {}
+    },
+    "Emulator_AISLPC": {
+      "display": "Emulator",
+      "devices": [
+        "AISLPC"
+      ],
+      "options": [
+        "pcsx_rearmed",
+        "arq_psx",
         "swanstation"
       ],
       "selected": "pcsx_rearmed",
@@ -42,6 +56,7 @@
       ],
       "options": [
         "pcsx_rearmed",
+        "arq_psx",
         "km_duckswanstation_xtreme_amped"
       ],
       "selected": "pcsx_rearmed",
@@ -52,7 +67,8 @@
       "devices": [
         "MIYOO_FLIP",
         "ANBERNIC_RGXX",
-        "DARKMOSS"
+        "DARKMOSS",
+        "AISLPC"
       ],
       "options": [
         "64-bit",
@@ -72,6 +88,7 @@
       ],
       "options": [
         "pcsx_rearmed",
+        "arq_psx",
         "swanstation"
       ],
       "selected": "pcsx_rearmed",
@@ -84,6 +101,7 @@
       ],
       "options": [
         "pcsx_rearmed",
+        "arq_psx",
         "swanstation"
       ],
       "selected": "pcsx_rearmed",
@@ -99,10 +117,6 @@
   "alternativeFolderNames": [
     "PSX",
     "PSONE",
-    "PLAYSTATION",
-    "psx",
-    "ps",
-    "psone",
-    "playstation"
+    "PLAYSTATION"
   ]
 }

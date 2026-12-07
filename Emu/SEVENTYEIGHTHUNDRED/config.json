@@ -16,6 +16,12 @@
       ],
       "selected": "Smart",
       "overrides": {}
+    },
+    "Emulator": {
+      "display": "Retroarch Core",
+      "options": ["prosystem", "arq_atr"],
+      "selected": "prosystem",
+      "overrides": {}
     }
   },
   "sortOrder": 700,
@@ -24,5 +30,5 @@
   "releaseYear": 1986,
   "default_emulator": "prosystem",
   "scaling_min_freq": 480000,
-  "alternativeFolderNames": ["seventyeighthundred","ATARI7800","A7800","7800","atari7800","a7800"]
+  "alternativeFolderNames": ["ATARI7800","A7800","7800"]
 }

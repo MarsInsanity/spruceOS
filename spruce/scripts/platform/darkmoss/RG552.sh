@@ -295,27 +295,19 @@ set_default_ra_hotkeys() {
 #####   FIRMWARE UPDATES   #####
   ##########################
 
-# RG552 builds live on the fork's fixed RG552 tag (DARKMOSS_RELEASE_API in
-# RG552.cfg), whose version is in the payload's name, not in the tag.
+# RG552 builds live on the fork's fixed RG552 tag (DARKMOSS_UPDATE_REPO and
+# DARKMOSS_UPDATE_TAG in RG552.cfg). dArkMossCommon's check falls back to
+# TARGET_DARKMOSS_VERSION when the release cannot be read, but that is
+# spruceUI/dArkMoss's numbering (1.x), not the RG552 builds' (0.2.x): offline
+# it would always offer an update. Offline or unreadable means no update here.
 check_if_fw_needs_update() {
     _have="$(darkmoss_installed_version)"
     if [ -z "$_have" ]; then
         echo "true"
         return
     fi
-    if ! wifi_available_on_device || [ "$(jq -r '.wifi' "$SYSTEM_JSON" 2>/dev/null)" != "1" ]; then
-        echo "false"
-        return
-    fi
-    # Three tries 20 s apart, as github_latest_version: at boot the USB Wi-Fi
-    # may not have an address yet (this runs in the background).
-    for _try in 1 2 3; do
-        _want="$(curl -sfL -m 20 "$DARKMOSS_RELEASE_API" 2>/dev/null | jq -r '.assets[]?.name' 2>/dev/null |
-            sed -n 's/^dArkMoss_RG552_[vV]\{0,1\}\([0-9]\{1,\}\.[0-9]\{1,\}\.[0-9]\{1,\}\)\.dmupd$/\1/p' | head -n 1)"
-        [ -n "$_want" ] && break
-        [ "$_try" -lt 3 ] && sleep 20
-    done
-    [ -n "$_want" ] && version_older_than "$_have" "$_want" && echo "true" || echo "false"
+    _want="$(darkmoss_latest_version)" || { echo "false"; return; }
+    version_older_than "$_have" "$_want" && echo "true" || echo "false"
 }
 
   ###############

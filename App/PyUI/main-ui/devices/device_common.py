@@ -1,6 +1,7 @@
 
 
 import os
+import socket
 import subprocess
 import sys
 import threading
@@ -555,6 +556,19 @@ class DeviceCommon(AbstractDevice):
             return Language.label("wifiStatusNoNetwork", "No network selected")
         return Language.label("wifiStatusConnecting", "Connecting")
 
+    def get_hostname_text(self) -> str:
+        cmd = PyUiConfig.get_hostname_cmd()
+        if cmd:
+            try:
+                result = subprocess.run([cmd], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                                        stdin=subprocess.DEVNULL, text=True, timeout=5)
+                lines = result.stdout.splitlines()
+                if result.returncode == 0 and lines and lines[-1].strip():
+                    return lines[-1].strip()
+            except Exception as e:
+                PyUiLogger.get_logger().warning(f"Hostname check failed: {e}")
+        return socket.gethostname()
+
     def get_ip_addr_text(self):
         if not self.is_wifi_enabled():
             return Language.label("wifiStatusOff", "Off")
@@ -859,6 +873,29 @@ class DeviceCommon(AbstractDevice):
             PyUiLogger.get_logger().warning(f"USB audio support check failed: {e}")
             return False
 
+    def defer_startup_audio(self):
+        return self._audio_option("defer-startup")
+
+    def apply_audio_idle_release(self):
+        # The shell's device_idle_release_audio opts a device in. Only the SDL2 back
+        # end keeps a device open, so only it takes the setting.
+        if self._audio_option("idle-release"):
+            set_idle_release = getattr(self.get_audio_system(), "set_idle_release", None)
+            if set_idle_release:
+                set_idle_release(True)
+                PyUiLogger.get_logger().info("Idle audio device release on")
+
+    def _audio_option(self, option):
+        cmd = PyUiConfig.get_audio_option_cmd()
+        if not cmd:
+            return False
+        try:
+            return subprocess.run([cmd, option], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                  timeout=10).returncode == 0
+        except Exception as e:
+            PyUiLogger.get_logger().warning(f"Audio option {option} check failed: {e}")
+            return False
+
     def refresh_audio_route(self):
         threading.Thread(target=self._refresh_audio_route, name="AudioRoute", daemon=True).start()
 
@@ -913,6 +950,7 @@ class DeviceCommon(AbstractDevice):
     def get_about_info_entries(self):
         about_info_entries = []
         about_info_entries.append( (Language.label("aboutIpAddress", "IP Address"), self.get_ip_addr_text()) )
+        about_info_entries.append( (Language.label("aboutDeviceName", "Device name"), self.get_hostname_text()) )
         about_info_entries.append( (Language.label("aboutMacAddress", "Mac Address"), self.get_mac_address()) )
         about_info_entries.append( (Language.label("aboutFwVersion", "FW Version"),self.get_fw_version()) )
         about_info_entries.extend(self.get_device_specific_about_info_entries())

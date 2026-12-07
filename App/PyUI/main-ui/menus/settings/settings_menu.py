@@ -1,8 +1,10 @@
+import os
 import sys
 from controller.controller_inputs import ControllerInput
 from devices.device import Device
 from display.on_screen_keyboard import OnScreenKeyboard
 from menus.language.language import Language
+from themes.theme import Theme
 from utils.cfw_system_config import CfwSystemConfig
 from utils.logger import PyUiLogger
 from views.grid_or_list_entry import GridOrListEntry
@@ -115,7 +117,14 @@ class SettingsMenu(ABC):
 
     def replace_dynamic_text_in_description(self, description):
         if(description):
-            description = description.format(ip_addr=Device.get_device().get_ip_addr_text())
+            # The name comes from a command: run it once per list build, and only if some text shows it.
+            hostname = ""
+            if "{hostname}" in description:
+                if self._hostname_text is None:
+                    self._hostname_text = Device.get_device().get_hostname_text()
+                hostname = self._hostname_text
+            description = description.format(ip_addr=Device.get_device().get_ip_addr_text(),
+                                            hostname=hostname)
         return description
 
 
@@ -154,6 +163,7 @@ class SettingsMenu(ABC):
 
     def build_options_list_from_config_menu_options(self, category):
         option_list = []
+        self._hostname_text = None
         menu_options = CfwSystemConfig.get_menu_options(category=category)
 
         for name, option in menu_options.items():
@@ -187,6 +197,21 @@ class SettingsMenu(ABC):
                                 : self.onscreen_keyboard_option(category, entry_name, input_value, current_value, update_value, display_name)
                         )
                     )
+                elif self.theme_overrides(option.get('themeOverrideFile')):
+                    option_list.append(
+                        GridOrListEntry(
+                            primary_text=display_name,
+                            value_text=Language.label("setByTheme", "Set by theme"),
+                            image_path=None,
+                            image_path_selected=None,
+                            description=Language.label(
+                                "setByThemeDescription",
+                                "Your current theme controls this setting."
+                            ),
+                            icon=None,
+                            value=lambda input_value: None
+                        )
+                    )
                 else:
                     option_list.append(
                                     GridOrListEntry(
@@ -207,6 +232,10 @@ class SettingsMenu(ABC):
                             )
                         )
         return option_list
+
+    def theme_overrides(self, file_name):
+        theme_path = Theme.get_theme_path()
+        return bool(file_name and theme_path and os.path.isfile(os.path.join(theme_path, file_name)))
 
     @classmethod
     def related_config_categories(cls, settings_name):

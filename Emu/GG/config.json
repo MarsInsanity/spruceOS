@@ -21,6 +21,7 @@
       "display": "Retroarch Core",
       "options": [
         "genesis_plus_gx",
+        "arq_gen",
         "picodrive",
         "gearsystem"
       ],
@@ -34,5 +35,5 @@
   "releaseYear": 1990,
   "default_emulator": "genesis_plus_gx",
   "scaling_min_freq": 408000,
-  "alternativeFolderNames": ["GAMEGEAR","gamegear","gg"]
+  "alternativeFolderNames": ["GAMEGEAR"]
 }
