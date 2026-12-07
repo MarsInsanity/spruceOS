@@ -16,6 +16,15 @@
       ],
       "selected": "Smart",
       "overrides": {}
+    },
+    "Emulator": {
+      "display": "Retroarch Core",
+      "options": [
+        "snes9x",
+        "arq_snes"
+      ],
+      "selected": "snes9x",
+      "overrides": {}
     }
   },
   "sortOrder": 3600,
@@ -24,5 +33,5 @@
   "releaseYear": 1994,
   "default_emulator": "snes9x",
   "scaling_min_freq": 1008000,
-  "alternativeFolderNames": ["msu","msu1","MSU"]
+  "alternativeFolderNames": ["msu"]
 }

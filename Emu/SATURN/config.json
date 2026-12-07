@@ -28,7 +28,8 @@
       "devices": [
         "MIYOO_FLIP",
         "ANBERNIC_RGXX",
-        "DARKMOSS"
+        "DARKMOSS",
+        "AISLPC"
       ],
       "options": [
         "64-bit",
@@ -43,11 +44,29 @@
         "DARKMOSS"
       ],
       "options": [
-        "yabasanshiro_generic_libretro",
+        "yabasanshiro_libretro",
+        "arq_sat",
         "yabasanshiro-standalone-bios",
         "yabasanshiro-standalone-hle"
       ],
-      "selected": "yabasanshiro_generic_libretro",
+      "selected": "yabasanshiro_libretro",
+      "overrides": {},
+      "dependsOn": {
+        "raBuild": "64-bit"
+      }
+    },
+    "Emulator_AISLPC": {
+      "display": "Emulator",
+      "devices": [
+        "AISLPC"
+      ],
+      "options": [
+        "yabasanshiro_libretro",
+        "arq_sat",
+        "yabasanshiro-standalone-bios",
+        "yabasanshiro-standalone-hle"
+      ],
+      "selected": "yabasanshiro_libretro",
       "overrides": {},
       "dependsOn": {
         "raBuild": "64-bit"
@@ -56,7 +75,8 @@
     "Emulator_Flip": {
       "display": "Emulator",
       "options": [
-        "yabasanshiro_generic_libretro",
+        "yabasanshiro_libretro",
+        "arq_sat",
         "yabasanshiro-standalone-bios",
         "yabasanshiro-standalone-hle"
       ],
@@ -64,7 +84,7 @@
         "MIYOO_FLIP",
         "ANBERNIC_RGXX"
       ],
-      "selected": "yabasanshiro_generic_libretro",
+      "selected": "yabasanshiro_libretro",
       "overrides": {},
       "dependsOn": {
         "raBuild": "64-bit"
@@ -74,6 +94,7 @@
       "display": "Emulator",
       "options": [
         "yabasanshiro_libretro",
+        "arq_sat",
         "yabasanshiro-standalone-bios",
         "yabasanshiro-standalone-hle"
       ],
@@ -86,53 +107,58 @@
     "Emulator_SmartProS": {
       "display": "Emulator",
       "options": [
-        "yabasanshiro_generic_libretro",
+        "yabasanshiro_libretro",
+        "arq_sat",
         "yabasanshiro-standalone-bios",
         "yabasanshiro-standalone-hle"
       ],
       "devices": [
         "TRIMUI_SMART_PRO_S"
       ],
-      "selected": "yabasanshiro_generic_libretro",
+      "selected": "yabasanshiro_libretro",
       "overrides": {}
     },
     "Emulator_Brick": {
       "display": "Emulator",
       "options": [
-        "yabasanshiro_generic_libretro",
+        "yabasanshiro_libretro",
+        "arq_sat",
         "yabasanshiro-standalone-bios",
         "yabasanshiro-standalone-hle"
       ],
       "devices": [
         "TRIMUI_A133P"
       ],
-      "selected": "yabasanshiro_generic_libretro",
+      "selected": "yabasanshiro_libretro",
       "overrides": {}
     },
     "Emulator_64": {
       "display": "Emulator",
       "options": [
-        "yabasanshiro_generic_libretro",
+        "yabasanshiro_libretro",
+        "arq_sat",
         "yabasanshiro-standalone-bios",
         "yabasanshiro-standalone-hle"
       ],
       "devices": [
         "OAKMOSS_A133P"
       ],
-      "selected": "yabasanshiro_generic_libretro",
+      "selected": "yabasanshiro_libretro",
       "overrides": {}
     },
     "Emulator_32": {
       "display": "Emulator",
       "options": [
-        "yabadabadoo"
+        "yabadabadoo",
+        "arq_sat"
       ],
       "devices": [
         "MIYOO_MINI_FAMILY",
         "MIYOO_A30",
         "MIYOO_FLIP",
         "ANBERNIC_RGXX",
-        "DARKMOSS"
+        "DARKMOSS",
+        "AISLPC"
       ],
       "selected": "yabadabadoo",
       "overrides": {},
@@ -145,13 +171,10 @@
   "brand": "Sega",
   "type": "homeconsole",
   "releaseYear": 1994,
-  "default_emulator": "yabasanshiro-libretro",
+  "default_emulator": "yabasanshiro_libretro",
   "scaling_min_freq": 1008000,
   "alternativeFolderNames": [
-    "saturn",
     "segasaturn",
-    "SEGASATURN",
-    "ss",
-    "SS"
+    "ss"
   ]
 }

@@ -16,6 +16,12 @@
       ],
       "selected": "Smart",
       "overrides": {}
+    },
+    "Emulator": {
+      "display": "Retroarch Core",
+      "options": ["a5200", "arq_atr"],
+      "selected": "a5200",
+      "overrides": {}
     }
   },
   "sortOrder": 600,
@@ -24,5 +30,5 @@
   "releaseYear": 1982,
   "default_emulator": "a5200",
   "scaling_min_freq": 312000,
-  "alternativeFolderNames": ["ATARI5200","A5200","atari5200","a5200","fiftytwohundred"]
+  "alternativeFolderNames": ["ATARI5200","A5200"]
 }

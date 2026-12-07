@@ -89,6 +89,9 @@ def initialize_device(device, main_ui_mode):
     elif "MAGICX_XU_MINI_M" == device:
         from devices.darkmoss.xumini import XuMiniM
         Device.init(XuMiniM(device))
+    elif "MAGICX_XU10" == device:
+        from devices.darkmoss.xu10 import Xu10
+        Device.init(Xu10(device))
     elif "G350" == device:
         from devices.darkmoss.g350 import G350
         Device.init(G350(device))
@@ -98,6 +101,12 @@ def initialize_device(device, main_ui_mode):
     elif "POWKIDDY_V10" == device:
         from devices.darkmoss.v10 import V10
         Device.init(V10(device))
+    elif "ANBERNIC_RG351P" == device:
+        from devices.darkmoss.rg351p import RG351P
+        Device.init(RG351P(device))
+    elif "AISLPC_POCKET_AIS" == device:
+        from devices.aislpc.pocket_ais import PocketAIS
+        Device.init(PocketAIS(device))
     elif "GKD_PIXEL2_DARKMOSS" == device:
         from devices.darkmoss.pixel2 import Pixel2DarkMoss
         Device.init(Pixel2DarkMoss(device))

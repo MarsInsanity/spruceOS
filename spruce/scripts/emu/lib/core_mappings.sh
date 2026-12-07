@@ -9,10 +9,20 @@ get_core_folder() {
         "2048_libretro.so") echo "2048" ;;
         "81_libretro.so") echo "81" ;;
         "a5200_libretro.so") echo "a5200" ;;
+        "arq_atr_libretro.so") echo "arqATR" ;;
+        "arq_gba_libretro.so") echo "arqGBA" ;;
+        "arq_gen_libretro.so") echo "arqGEN" ;;
+        "arq_n64_libretro.so") echo "arqN64" ;;
+        "arq_nes_arcade_libretro.so") echo "arqNES Arcade" ;;
+        "arq_nes_libretro.so") echo "arqNES" ;;
+        "arq_psx_libretro.so") echo "arqPSX" ;;
+        "arq_sat_libretro.so") echo "arqSAT" ;;
+        "arq_snes_libretro.so") echo "arqSNES" ;;
         "ardens_libretro.so") echo "Ardens" ;;
         "armgba_libretro.so") echo "armGBA" ;;
         "armn64_libretro.so") echo "armN64" ;;
         "armnes_libretro.so") echo "armNES" ;;
+        "armsnes_libretro.so") echo "armSNES" ;;
         "arduous_libretro.so") echo "Arduous" ;;
         "atari800_libretro.so") echo "Atari800" ;;
         "bk_libretro.so") echo "bk" ;;
@@ -40,6 +50,7 @@ get_core_folder() {
         "fuse_libretro.so") echo "Fuse" ;;
         "gambatte_libretro.so") echo "Gambatte" ;;
         "gametank_libretro.so") echo "GameTank" ;;
+        "gamate_libretro.so") echo "Gamate" ;;
         "gearboy_libretro.so") echo "Gearboy" ;;
         "gearcoleco_libretro.so") echo "Gearcoleco" ;;
         "gearsystem_libretro.so") echo "Gearsystem" ;;
@@ -103,6 +114,7 @@ get_core_folder() {
         "superwhizkid_libretro.so") echo "superwhizkid" ;;
         "squirreljme_libretro.so") echo "SquirrelJME" ;;
         "stella2014_libretro.so") echo "Stella 2014" ;;
+        "stella2023_libretro.so") echo "Stella 2023" ;;
         "swanstation_libretro.so") echo "SwanStation" ;;
         "tgbdual_libretro.so") echo "TGB Dual" ;;
         "theodore_libretro.so") echo "theodore" ;;
@@ -117,9 +129,6 @@ get_core_folder() {
         "vice_xvic_libretro.so") echo "VICE xvic" ;;
         "x1_libretro.so") echo "x1" ;;
         "yabasanshiro_libretro.so") echo "YabaSanshiro" ;;
-        "yabasanshiro_generic_libretro.so") echo "YabaSanshiro" ;;
-        "yabasanshiro_a133p_libretro.so") echo "YabaSanshiro" ;;
-        "yabasanshiro_smartpros_libretro.so") echo "YabaSanshiro" ;;
         *) echo "UNKNOWN" ;;
     esac
 }

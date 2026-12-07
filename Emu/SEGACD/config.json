@@ -27,7 +27,8 @@
       "display": "Retroarch Core",
       "options": [
         "picodrive",
-        "genesis_plus_gx"
+        "genesis_plus_gx",
+        "arq_gen"
       ],
       "selected": "picodrive",
       "overrides": {}
@@ -39,5 +40,5 @@
   "releaseYear": 1991,
   "default_emulator": "picodrive",
   "scaling_min_freq": 816000,
-  "alternativeFolderNames": ["segacd","mdcd","MDCD","megacd","MEGACD"]
+  "alternativeFolderNames": ["mdcd","megacd"]
 }

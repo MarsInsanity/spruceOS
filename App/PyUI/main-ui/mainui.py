@@ -27,7 +27,7 @@ from utils.logger import PyUiLogger
 from utils.py_ui_config import PyUiConfig
 from utils.py_ui_state import PyUiState
 from utils.time_logger import log_timing
-from utils import shutdown
+from utils import audio_reopen_signal, shutdown
 
 
 
@@ -87,6 +87,12 @@ def start_background_threads():
     # Follows the USB audio route for as long as the menu runs
     audio_route_thread = threading.Thread(target=Device.get_device().watch_audio_route, name="AudioRoute", daemon=True)
     audio_route_thread.start()
+
+    # Asking the device scripts whether to close idle audio runs a script, so not here
+    threading.Thread(target=Device.get_device().apply_audio_idle_release, name="AudioIdle", daemon=True).start()
+
+    # spruce asks for a reopen of the audio output with SIGWINCH (a new route, the A30 waking)
+    audio_reopen_signal.listen(Device.get_device().get_audio_system().audio_reopen)
 
 def run_first_frame_cmd():
     """Let the CFW start work it held back so it would not compete with PyUI's startup."""
@@ -229,8 +235,7 @@ def main():
             Device.get_device().get_game_system_utils().prefetch_active_systems()
             warm_wifi_status()
 
-        audio_devices = PyUiConfig.get_deferred_startup_audio_devices()
-        defer_audio = main_ui_mode and bool(audio_devices) and Device.supports_device(audio_devices)
+        defer_audio = main_ui_mode and Device.get_device().defer_startup_audio()
         with log_timing("Theme initialization", PyUiLogger.get_logger()):    
             Theme.init(
                 selected_theme, Device.get_device().screen_width(), Device.get_device().screen_height(),
@@ -246,7 +251,8 @@ def main():
             Display.present()
         
         #2nd init is just to allow scaling if needed
-        Theme.convert_theme_if_needed(selected_theme, Device.get_device().screen_width(), Device.get_device().screen_height())
+        Theme.convert_theme_if_needed(selected_theme, Device.get_device().screen_width(), Device.get_device().screen_height(),
+                                      apply_options=main_ui_mode)
         Controller.init()
         if main_ui_mode:
             shutdown.arm(Display.present_farewell, Controller.controller_interface.signal_wakeup_fd())
