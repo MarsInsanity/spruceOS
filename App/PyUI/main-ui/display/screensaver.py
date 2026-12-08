@@ -258,7 +258,7 @@ class ScreenSaver:
 
     @classmethod
     def _render_boxart_background(cls, screen_w, screen_h, Display, bg_color):
-        from utils.boxart.boxart_library import BoxArtLibrary
+        from utils.scrapers.boxart_library import BoxArtLibrary
 
         BoxArtLibrary.ensure_scanned()
 
@@ -290,7 +290,7 @@ class ScreenSaver:
     @classmethod
     def _load_next_boxart(cls):
         """Load the next box art surface, dropping any that fail to decode."""
-        from utils.boxart.boxart_library import BoxArtLibrary
+        from utils.scrapers.boxart_library import BoxArtLibrary
 
         from display.display import Display
 
@@ -331,7 +331,7 @@ class ScreenSaver:
 
     @classmethod
     def _clear_boxart(cls):
-        from utils.boxart.boxart_library import BoxArtLibrary
+        from utils.scrapers.boxart_library import BoxArtLibrary
         cls._free_boxart_surface()
         cls._boxart_next_time = 0
         BoxArtLibrary.reset()
