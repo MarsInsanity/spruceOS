@@ -141,25 +141,35 @@ run_ppsspp() {
 		# so PPSSPP's Settings > Graphics > Backend lists only OpenGL with it.
 		# The Flip build of the same version presents Vulkan through
 		# VK_KHR_display, so it runs whenever the image has Vulkan (Turnip,
-		# LightMoss v0.2.0 on) and PPSSPP's own Backend setting, which it
-		# keeps, picks OpenGL or Vulkan. A backend that crashed at start is
-		# skipped by PPSSPP the next time (FailedGraphicsBackends.txt).
+		# LightMoss v0.2.0 on). With 1.20.3 (Emulator: PPSSPP-1.20.3-SA),
+		# PPSSPP's own Backend setting, which it keeps, picks OpenGL or
+		# Vulkan, and a backend that crashed at start is skipped the next time
+		# (FailedGraphicsBackends.txt). The 2.0 Flip build's SDL3 has no
+		# KMSDRM, so Vulkan is its only way to the screen here: with it the
+		# backend is Vulkan whatever the saved setting says, and no earlier
+		# failure is allowed to switch it to OpenGL.
 		"RPMiniV2")
 			export_sdl_gamecontroller_map
+			_backend_sed='s|^GraphicsBackend = .*|&|'
 			if [ -e /usr/lib/libvulkan.so.1 ] && [ -f "$EMU_DIR/PPSSPPSDL_Flip" ]; then
 				PSP_BIN="PPSSPPSDL_Flip"
 				# Only Turnip reads it; OpenGL (freedreno) ignores it.
 				_tu_debug="$(ppsspp_tu_debug)"
 				[ -n "$_tu_debug" ] && export TU_DEBUG="$_tu_debug"
+				if ! ppsspp_is_legacy; then
+					_backend_sed='s|^GraphicsBackend = .*|GraphicsBackend = 3 (VULKAN)|'
+					rm -f "$PPSSPP_LIVE_SYSTEM_DIR/FailedGraphicsBackends.txt"
+				fi
 			fi
-			log_message "PPSSPP: $PSP_BIN, $(grep -m 1 '^GraphicsBackend' "$PPSSPP_LIVE_SYSTEM_DIR/ppsspp.ini"), TU_DEBUG=${TU_DEBUG:-none}"
 			TMP_CFG="$(mktemp)"
 			if sed -e 's|^AudioBufferSize = [0-9]\{1,3\}$|AudioBufferSize = 2048|' \
+				-e "$_backend_sed" \
 				"$PPSSPP_LIVE_SYSTEM_DIR/ppsspp.ini" > "$TMP_CFG"; then
 				mv "$TMP_CFG" "$PPSSPP_LIVE_SYSTEM_DIR/ppsspp.ini"
 			else
 				rm -f "$TMP_CFG"
 			fi
+			log_message "PPSSPP: $CORE, $PSP_BIN, $(grep -m 1 '^GraphicsBackend' "$PPSSPP_LIVE_SYSTEM_DIR/ppsspp.ini"), TU_DEBUG=${TU_DEBUG:-none}"
 			;;
 		# The RG351P's pad is a USB HID controller SDL may know by its label
 		# names (A = the right-hand button); register the positional map so
