@@ -144,9 +144,19 @@ jobs:
           repo="$GITHUB_REPOSITORY"
 
           # archive OLD_TAG: move that release to rpminiv2-YYYYMMDD[-N] at the same commit.
+          # A draft left by an earlier run (see the end of this step) never went
+          # out: it is removed instead.
           archive() {
             old="$1"
-            created="$(gh release view "$old" --repo "$repo" --json createdAt -q .createdAt 2>/dev/null)" || return 0
+            draft="$(gh release view "$old" --repo "$repo" --json isDraft -q .isDraft 2>/dev/null)" || return 0
+            if [ "$draft" = true ]; then
+              gh release delete "$old" --repo "$repo" --yes
+              gh api -X DELETE "repos/${repo}/git/refs/tags/${old}" >/dev/null 2>&1 || true
+              echo "Removed the unpublished draft ${old}"
+              settle
+              return 0
+            fi
+            created="$(gh release view "$old" --repo "$repo" --json createdAt -q .createdAt)"
             day="$(date -u -d "$created" +%Y%m%d)"
             read -r type sha < <(gh api "repos/${repo}/git/ref/tags/${old}" -q '.object.type + " " + .object.sha')
             [ "$type" = tag ] && sha="$(gh api "repos/${repo}/git/tags/${sha}" -q .object.sha)"
@@ -161,7 +171,13 @@ jobs:
             gh api -X DELETE "repos/${repo}/git/refs/tags/${old}" \
               || echo "::warning::release moved to ${new}, but the old tag ${old} could not be deleted"
             echo "Archived ${old} (${sha}) as ${new}"
+            settle
           }
+
+          # Some moments after a tag is deleted GitHub turns the releases on it
+          # into drafts, and on 2026-12-25 that caught the new release created
+          # on the same tag a second later. Wait before reusing the name.
+          settle() { sleep 30; }
 
           archive "$TAG"
           gh release create "$TAG" \
@@ -174,6 +190,14 @@ jobs:
             timeout 900 gh release upload "$TAG" "$FILE" --repo "$GITHUB_REPOSITORY" --clobber && break
             [ "$attempt" = 3 ] && { echo "::error::giving up on $FILE"; exit 1; }
             sleep 30
+          done
+          # The feed must not name a draft: its download links are not public.
+          for attempt in 1 2 3; do
+            [ "$(gh api "repos/${repo}/releases/tags/${TAG}" -q .draft 2>/dev/null)" = false ] && break
+            [ "$attempt" = 3 ] && { echo "::error::release ${TAG} is still a draft"; exit 1; }
+            echo "::warning::GitHub left release ${TAG} as a draft; publishing it"
+            gh release edit "$TAG" --repo "$repo" --draft=false
+            sleep 10
           done
           echo "https://github.com/${GITHUB_REPOSITORY}/releases/tag/${TAG}" >> "$GITHUB_STEP_SUMMARY"
 
