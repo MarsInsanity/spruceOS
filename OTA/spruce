@@ -1,11 +1,11 @@
 RELEASE_VERSION=4.7.1
-RELEASE_CHECKSUM=ed7eb91dac1e056b90956914d4239963
+RELEASE_CHECKSUM=e240fe65d642677d64c85e478ee12e6a
 RELEASE_SIZE_IN_MB=1728
-RELEASE_LINK=https://github.com/MarsInsanity/spruceOS/releases/download/RPMiniV2/spruceV4.7.1-20261225.7z
+RELEASE_LINK=https://github.com/MarsInsanity/spruceOS/releases/download/RPMiniV2/spruceV4.7.1-20261226.7z
 RELEASE_INFO=https://github.com/MarsInsanity/spruceOS/releases/tag/RPMiniV2
-NIGHTLY_VERSION=4.7.1-20261225
-NIGHTLY_CHECKSUM=ed7eb91dac1e056b90956914d4239963
+NIGHTLY_VERSION=4.7.1-20261226
+NIGHTLY_CHECKSUM=e240fe65d642677d64c85e478ee12e6a
 NIGHTLY_SIZE_IN_MB=1728
-NIGHTLY_LINK=https://github.com/MarsInsanity/spruceOS/releases/download/RPMiniV2/spruceV4.7.1-20261225.7z
+NIGHTLY_LINK=https://github.com/MarsInsanity/spruceOS/releases/download/RPMiniV2/spruceV4.7.1-20261226.7z
 NIGHTLY_INFO=https://github.com/MarsInsanity/spruceOS/releases/tag/RPMiniV2
-NIGHTLY_COMMIT=4ec9c929b3dc2946ed02f47a6d4a7092a678e642
+NIGHTLY_COMMIT=5e3bff11e3d758b40c8107a50ec124154be6ae82
