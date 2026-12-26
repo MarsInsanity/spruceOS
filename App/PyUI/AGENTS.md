@@ -140,6 +140,53 @@ behaviour lives in the CFW's shell scripts. PyUI only offers generic keys that a
 If a feature needs something these keys can't express, add a new generic key to
 `SettingsMenu` / `CfwSystemConfig` that would make sense for any feature. Don't add a special case.
 
+## 6. Unit tests for new and changed behaviour
+
+Every change to PyUI's behaviour comes with a unit test in `App/PyUI/tests/`, in the same change:
+
+- New code: test what it does, including edge cases such as missing files or bad config.
+- Changed code: update the tests that cover it, or add one if there are none.
+- Bug fix: add a test that fails without the fix.
+
+Add to the existing `test_*.py` file for that area if there is one, and reuse `tests/support.py`.
+Use `unittest` only, no pytest or other packages. Never delete or weaken a test just to make it
+pass.
+
+No test is needed when there is no logic to check: comments, log text, renames, pure drawing
+code, or code that only works on real hardware. Say so when you finish, and why. If logic is
+mixed in with drawing or hardware code, move it into its own method or class and test that.
+
+Run them from `App/PyUI`: `python -m unittest discover -s tests -t .`
+
+## 7. Reuse existing helpers
+
+Before writing new code, search PyUI for a helper that already does the job, and use it. This
+matters most for menus, display, views, input and text, where most of what you need exists:
+
+- **Settings rows**: the `build_..._entry` methods on `SettingsMenu` (`build_defined_list_entry`,
+  `build_enabled_disabled_entry`, `build_numeric_entry`, `build_percent_entry`,
+  `build_enum_entry`...). They build the row, show its value and handle its buttons.
+- **Lists, grids and prompts**: `ViewCreator`, `ListOfOptionsSelectionMenu`, `UserPrompt`,
+  `OnScreenKeyboard`.
+- **Drawing, theme and text**: `Display`, `Theme`, `Language`.
+
+If a helper almost fits, extend it or wrap it in a few lines; don't write a parallel version. Its
+standard behaviour, such as which buttons do what, is preferred over a custom one unless the user
+asks for something else. Add a new helper only when none fits, next to the similar ones.
+
+Wrong: a new class that formats a setting's `<    value    >` text and steps through its choices
+on left and right.
+
+Right:
+```python
+self.build_defined_list_entry(
+    primary_text=Language.animation_speed(),
+    all_options=[0.5, 1, 1.5, 2, 2.5, 3],
+    get_value_func=Device.get_device().animation_divisor,
+    set_value_func=Device.get_device().get_system_config().set_animation_speed
+)
+```
+
 ## Before you finish
 
 Check your diff for each rule, from the repo root:

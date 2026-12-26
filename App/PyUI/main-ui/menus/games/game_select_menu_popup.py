@@ -174,10 +174,10 @@ class GameSelectMenuPopup:
                 if(boxart_download is not None):
                     box_art = image_list[boxart_download]
                     img_path = RomSelectOptions.get_builder().get_default_image_path(rom_info.game_system, rom_info.rom_file_path)
-                    existing_image = RomSelectOptions.get_builder().get_image_path(rom_info)
-                    if(existing_image is not None and os.path.exists(existing_image)):
-                        os.remove(existing_image)
-                        Display.clear_image_cache()
+                    if(img_path is None):
+                        Display.display_message(Language.label("failed", "Failed"), duration_ms=2500)
+                        return
+                    RomSelectOptions.get_builder().delete_boxart(rom_info)
                     PyUiLogger().get_logger().info(f"Downloading {box_art} to {img_path}")
                     Display.display_message(
                         Language.label("downloadingBoxartTo", "Downloading {boxart} to {path}")

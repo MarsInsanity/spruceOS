@@ -63,6 +63,9 @@ class DisplaySettingsMenu(settings_menu.SettingsMenu):
     def build_options_list(self):
         option_list = []
 
+        if(Device.get_device().supports_display_calibration()):
+            option_list.append(self.build_display_profile_entry(Language.label("displayProfile", "Profile")))
+
         option_list.append(
                 GridOrListEntry(
                         primary_text=Language.backlight(),

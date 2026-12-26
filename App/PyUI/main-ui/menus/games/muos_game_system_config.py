@@ -34,6 +34,9 @@ class MuosGameSystemConfig():
     def get_extlist(self):
         return RomFolders.get_extensions(self.system_name)
 
+    def get_ignore_list(self):
+        return []
+
     def get_launchlist(self):
         return []
     
@@ -65,6 +68,12 @@ class MuosGameSystemConfig():
         
     def get_devices(self):
         return []
+
+    def get_menu_options(self):
+        return {}
+
+    def get_default_emulator(self):
+        return None
     
     def get_effective_menu_selection(self, option_name, override_key=None):
         return option_name

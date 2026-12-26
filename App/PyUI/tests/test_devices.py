@@ -1,5 +1,6 @@
 """Device helpers: sysfs and DRM probing, pad tables, model presets and the device factory."""
 import builtins
+import json
 import os
 import struct
 import unittest
@@ -30,6 +31,7 @@ from devices.desktop.desktop_controller_interface import DesktopControllerInterf
 from devices.desktop.desktop_script import Capture, Press, Wait
 from devices.env import env_var_device
 from devices.env.env_var_device import EnvVarDevice
+from devices.miyoo.device_user_config import DeviceUserConfig
 from devices.miyoo.mini import miyoo_mini_flip_specific_model_variables as presets
 from devices.miyoo.mini.axp_test_methods import AxpTestMehthods
 from devices.miyoo.mini.og_mini_methods import OgMiniMethods
@@ -404,6 +406,141 @@ class AnbernicTest(unittest.TestCase):
         self.assertTrue(AnbernicXXCommon._is_usable_config(str(folder / "full.json")))
 
 
+class DisplayProfileTest(unittest.TestCase):
+    DAY = {"backlight": 8, "brightness": 7, "contrast": 11, "saturation": 14, "hue": 9,
+           "disp_red": 120, "disp_green": 130, "disp_blue": 140}
+
+    def device(self, **saved):
+        self.path = TestSupport.temp_dir(self) / "system.json"
+        self.path.write_text(json.dumps({"vol": 3, **self.DAY, **saved}))
+        device = object.__new__(AnbernicTest.Model)
+        device.system_config = DeviceUserConfig(str(self.path))
+        for name in ("lumination", "brightness", "contrast", "saturation", "hue", "disp_red", "disp_green", "disp_blue"):
+            setattr(device, f"_set_{name}_to_config", mock.Mock())
+        for name in ("brightness", "contrast", "saturation", "hue", "rgb"):
+            setattr(device, f"supports_{name}_calibration", lambda name=name: name != "hue")
+        return device
+
+    def levels(self, device):
+        return [device.lumination(), device.brightness(), device.contrast(), device.saturation(), device.hue(),
+                device.get_disp_red(), device.get_disp_green(), device.get_disp_blue()]
+
+    def saved(self):
+        return json.loads(self.path.read_text())
+
+    def test_existing_levels_are_the_day_profile(self):
+        device = self.device()
+        self.assertEqual(device.display_profile(), "day")
+        device.lower_lumination()
+        self.assertEqual(self.saved(), {"vol": 3, **self.DAY, "backlight": 7})
+
+    def test_each_profile_keeps_its_own_levels(self):
+        device = self.device()
+        device.set_display_profile("night")
+        self.assertEqual(self.saved(), {"vol": 3, **self.DAY, "display_profile": "night",
+                                        **{f"night_{key}": value for key, value in self.DAY.items()}})
+        device.lower_lumination()
+        device.raise_brightness()
+        device.lower_contrast()
+        device.raise_saturation()
+        device.lower_hue()
+        device.set_disp_red(1)
+        device.set_disp_green(2)
+        device.set_disp_blue(3)
+        night = {"night_backlight": 7, "night_brightness": 8, "night_contrast": 10, "night_saturation": 15, "night_hue": 8,
+                 "night_disp_red": 1, "night_disp_green": 2, "night_disp_blue": 3}
+        self.assertEqual(self.saved(), {"vol": 3, **self.DAY, "display_profile": "night", **night})
+        device.set_display_profile("day")
+        self.assertEqual(self.levels(device), list(self.DAY.values()))
+        device.set_display_profile("night")
+        self.assertEqual(self.levels(device), list(night.values()))
+
+    def test_a_switch_applies_the_levels_the_device_supports(self):
+        device = self.device()
+        device.set_display_profile("night")
+        for name in ("lumination", "brightness", "contrast", "saturation", "disp_red", "disp_green", "disp_blue"):
+            getattr(device, f"_set_{name}_to_config").assert_called_once_with()
+        device._set_hue_to_config.assert_not_called()
+
+    def test_unknown_or_unseeded_profile(self):
+        self.assertEqual(self.device(display_profile="dusk", night_backlight=2).lumination(), 8)
+        self.assertEqual(self.device(display_profile="night").lumination(), 8)
+
+    def test_a_backlight_only_device_is_not_offered_profiles(self):
+        from menus.settings import basic_settings_menu, display_settings_menu
+        device = self.device()
+        names = ("brightness", "contrast", "saturation", "hue", "rgb")
+        for supported in (None,) + names:
+            for name in names:
+                setattr(device, f"supports_{name}_calibration", lambda name=name: name == supported)
+            menu = object.__new__(display_settings_menu.DisplaySettingsMenu)
+            with self.subTest(supported=supported), \
+                    mock.patch.object(display_settings_menu.Device, "get_device", return_value=device):
+                self.assertEqual(basic_settings_menu.BasicSettingsMenu.has_display_settings(), supported is not None)
+                self.assertEqual("Profile" in [e.get_primary_text() for e in menu.build_options_list()], supported is not None)
+
+    def test_menu_starts_with_the_profile_and_cycles_it(self):
+        from controller.controller_inputs import ControllerInput
+        from menus.settings import display_settings_menu
+        device = self.device()
+        menu = object.__new__(display_settings_menu.DisplaySettingsMenu)
+        with mock.patch.object(display_settings_menu.Device, "get_device", return_value=device), \
+                mock.patch.object(device, "get_system_config", return_value=device.system_config, create=True):
+            entry = menu.build_options_list()[0]
+            self.assertEqual((entry.get_primary_text(), entry.get_value_text()), ("Profile", "<    Day    >"))
+            for expected in ("night", "day"):
+                menu.build_options_list()[0].get_value()(ControllerInput.DPAD_RIGHT)  # the menu rebuilds its rows after each press
+                self.assertEqual(device.display_profile(), expected)
+            menu.build_options_list()[0].get_value()(ControllerInput.DPAD_LEFT)
+            self.assertEqual(menu.build_options_list()[0].get_value_text(), "<    Night    >")
+
+
+class MainMenuDisplayProfileTest(unittest.TestCase):
+    def rows(self, supported, simple_mode=False):
+        from menus.settings import basic_settings_menu
+        config = SimpleNamespace(simple_mode_enabled=lambda: simple_mode, get_theme=lambda: "SPRUCE",
+                                 DISPLAY_PROFILES=DeviceUserConfig.DISPLAY_PROFILES)
+        self.device = mock.MagicMock()
+        self.device.supports_display_calibration.return_value = supported
+        self.device.display_profile.return_value = "day"
+        self.device.get_volume.return_value = 50
+        self.device.get_system_config.return_value = config
+        for patcher in (mock.patch.object(basic_settings_menu.Device, "get_device", return_value=self.device),
+                        mock.patch.object(basic_settings_menu.BasicSettingsMenu, "has_network_settings", return_value=False),
+                        mock.patch.object(basic_settings_menu, "DisplaySettingsMenu")):
+            self.display_settings = patcher.start()
+            self.addCleanup(patcher.stop)
+        self.menu = object.__new__(basic_settings_menu.BasicSettingsMenu)
+        self.menu.wifi_menu = self.menu.bt_menu = None
+        with mock.patch.object(basic_settings_menu, "Theme"), mock.patch.object(basic_settings_menu, "CfwSystemConfig"):
+            return self.menu.build_options_list()
+
+    def test_row_sits_under_backlight(self):
+        rows = self.rows(True)
+        self.assertEqual([row.get_primary_text() for row in rows[1:3]], ["Backlight", "Display Profile"])
+        self.assertEqual(rows[2].get_value_text(), "<    Day    >")
+        self.assertIn(ControllerInput.X, [hint.button for hint in self.menu.get_bottom_bar_hints(rows[2])])
+        rows[2].get_value()(ControllerInput.X)
+        self.display_settings.return_value.show_menu.assert_called_once_with()
+        self.device.set_display_profile.assert_not_called()
+        rows[2].get_value()(ControllerInput.DPAD_RIGHT)
+        self.device.set_display_profile.assert_called_once_with("night")
+
+    def test_a_picks_from_a_list(self):
+        row = self.rows(True)[2]
+        for picked, calls in ((None, []), (1, [mock.call("night")])):
+            with mock.patch.object(self.menu, "get_selected_index", return_value=picked) as picker:
+                row.get_value()(ControllerInput.A)
+            self.assertEqual(picker.call_args.args[1], ["Day", "Night"])
+            self.assertEqual(self.device.set_display_profile.call_args_list, calls)
+
+    def test_hidden_in_simple_mode(self):
+        self.assertNotIn("Display Profile", [row.get_primary_text() for row in self.rows(True, simple_mode=True)])
+
+    def test_hidden_with_only_a_backlight(self):
+        self.assertNotIn("Display Profile", [row.get_primary_text() for row in self.rows(False)])
+
+
 class MiyooMiniPresetTest(unittest.TestCase):
     def test_presets(self):
         cases = {
@@ -570,6 +707,58 @@ class DesktopCaptureTest(unittest.TestCase):
         with mock.patch.object(Display, "renderer", SimpleNamespace(sdlrenderer=renderer)):
             desktop_capture.DesktopCapture().capture_frame(str(path))
         self.assertEqual(path.read_bytes()[:4], b"\x89PNG")
+
+
+class KeyWatcherPollTest(unittest.TestCase):
+    """What the volume and power key thread passes on to Controller."""
+
+    def passed_on(self, *events):
+        """The (button, down) pairs passed on for these (time, key code, is down) events."""
+        class Enough(Exception):
+            pass
+
+        events, now, passed = list(events), [0.0], []
+
+        def read():
+            if not events:
+                raise Enough()
+            now[0], code, down = events.pop(0)
+            return code, down
+
+        watcher = object.__new__(KeyWatcher)
+        watcher.fd, watcher.read_keyboard_input = 5, read
+        TestSupport.use_device(self, SimpleNamespace(map_key=lambda code: {115: "VOLUME_UP", 116: "POWER"}.get(code)))
+        with mock.patch.object(key_watcher.time, "time", lambda: now[0]), self.assertRaises(Enough), \
+                mock.patch("controller.controller.Controller.non_sdl_input_event", lambda button, down: passed.append((button, down))):
+            watcher.poll_keyboard()
+        return passed
+
+    def test_presses_and_releases(self):
+        self.assertEqual(self.passed_on((1, 116, True), (1.5, None, None), (2, 116, False)), [("POWER", True), ("POWER", False)])
+
+    def test_repeats_are_limited_to_ten_a_second(self):
+        presses = [(1 + step / 100, 115, True) for step in range(50)]
+        self.assertLessEqual(len(self.passed_on(*presses)), 5)
+
+    def test_a_quick_tap_is_let_go_again(self):
+        # Controller acts on a short press of the power key when it is let go. A release that is
+        # dropped also makes the next tap look like a press held since this one.
+        self.assertEqual(self.passed_on((1, 116, True), (1.08, 116, False)), [("POWER", True), ("POWER", False)])
+
+    def test_a_release_with_no_press_is_not_passed_on(self):
+        # The press was before PyUI started. Controller has no time to count its length from.
+        self.assertEqual(self.passed_on((1, 116, False), (2, 116, True), (3, 116, False)), [("POWER", True), ("POWER", False)])
+
+
+class MuosPollerTest(unittest.TestCase):
+    def test_it_checks_every_second(self):
+        from devices.muos import anbernic_poller
+        poller = anbernic_poller.AnbernicPoller(mock.Mock())
+        self.assertIsNone(poller.headphone_status)
+        poller.check_audio, poller.check_lid = mock.Mock(), mock.Mock()
+        with mock.patch.object(anbernic_poller.time, "sleep", side_effect=[None, KeyboardInterrupt()]) as sleep, self.assertRaises(KeyboardInterrupt):
+            poller.continuously_monitor()
+        self.assertEqual((poller.check_audio.call_count, poller.check_lid.call_count, sleep.call_args[0]), (2, 2, (1,)))
 
 
 if __name__ == "__main__":
